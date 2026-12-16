@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: duo-arcade
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: ACCESS_CODE
+        sync: false # you'll be asked for a value when you create the service

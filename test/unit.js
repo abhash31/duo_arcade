@@ -1,0 +1,392 @@
+// Rule tests that call the game modules directly (no server needed): node test/unit.js
+const assert = require('assert');
+const G = (n) => require(`../games/${n}`);
+const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
+
+// ---------- Every game has rules
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether']) {
+  assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
+}
+console.log('✓ every game has rules');
+
+// ---------- Checkers
+{
+  const ck = G('checkers');
+  const s = ck.create(0);
+  const empty = () => Array.from({ length: 8 }, () => Array(8).fill(null));
+  s.board = empty();
+  s.board[5][2] = { p: 0, k: false };
+  s.board[4][3] = { p: 1, k: false };
+  s.board[2][5] = { p: 1, k: false };
+  s.board[0][1] = { p: 1, k: false };
+  assert(ck.act(s, 0, { from: [5, 2], to: [4, 1] }), 'must capture when possible');
+  ok(ck.act(s, 0, { from: [5, 2], to: [3, 4] }));
+  assert.deepStrictEqual(s.chain, [3, 4], 'double jump continues');
+  assert.strictEqual(s.turn, 0);
+  ok(ck.act(s, 0, { from: [3, 4], to: [1, 6] }));
+  assert.strictEqual(s.turn, 1);
+  assert.strictEqual(s.board[4][3], null); assert.strictEqual(s.board[2][5], null);
+  // Kinging
+  ok(ck.act(s, 1, { from: [0, 1], to: [1, 2] }));
+  ok(ck.act(s, 0, { from: [1, 6], to: [0, 7] }));
+  assert(s.board[0][7].k, 'reached far row → king');
+  console.log('✓ checkers (forced capture, multi-jump, kinging)');
+}
+
+// ---------- Reversi
+{
+  const rv = G('reversi');
+  const s = rv.create(0);
+  assert.strictEqual(rv.view(s, 0).moves.length, 4);
+  assert(rv.act(s, 0, { r: 0, c: 0 }), 'non-flipping move refused');
+  ok(rv.act(s, 0, { r: 2, c: 3 }));
+  assert.deepStrictEqual(rv.view(s, 0).count, [4, 1]);
+  console.log('✓ reversi');
+}
+
+// ---------- Dots & Boxes
+{
+  const db = G('dots');
+  const s = db.create(0);
+  ok(db.act(s, 0, { kind: 'h', r: 0, c: 0 }));
+  ok(db.act(s, 1, { kind: 'h', r: 1, c: 0 }));
+  ok(db.act(s, 0, { kind: 'v', r: 0, c: 0 }));
+  ok(db.act(s, 1, { kind: 'v', r: 0, c: 1 }));
+  assert.strictEqual(s.boxes[0][0], 1, 'closing player owns box');
+  assert.strictEqual(s.turn, 1, 'closing player goes again');
+  assert(db.act(s, 1, { kind: 'h', r: 0, c: 0 }), 'line already drawn');
+  console.log('✓ dots & boxes');
+}
+
+// ---------- Memory
+{
+  const mm = G('memory');
+  const s = mm.create(0);
+  const a = 0; const b = s.cards.indexOf(s.cards[0], 1);
+  const wrong = s.cards.findIndex((f) => f !== s.cards[0]);
+  assert.strictEqual(mm.view(s, 1).cards[a], null, 'cards start hidden');
+  ok(mm.act(s, 0, { i: a })); ok(mm.act(s, 0, { i: b }));
+  assert.strictEqual(s.owner[a], 0); assert.strictEqual(s.turn, 0, 'match → go again');
+  const c = s.cards.findIndex((f, i) => s.owner[i] === null);
+  const d = s.cards.findIndex((f, i) => s.owner[i] === null && f !== s.cards[c]);
+  ok(mm.act(s, 0, { i: c })); ok(mm.act(s, 0, { i: d }));
+  assert.strictEqual(s.turn, 1); assert.deepStrictEqual(s.pending, [c, d]);
+  assert(mm.view(s, 1).cards[c], 'missed pair stays visible');
+  assert(wrong >= 0);
+  console.log('✓ memory match');
+}
+
+// ---------- Five in a Row
+{
+  const gm = G('gomoku');
+  const s = gm.create(0);
+  for (let i = 0; i < 4; i++) { ok(gm.act(s, 0, { r: 7, c: i })); ok(gm.act(s, 1, { r: 0, c: i })); }
+  ok(gm.act(s, 0, { r: 7, c: 4 }));
+  assert.strictEqual(s.winner, 0); assert.strictEqual(s.line.length, 5);
+  console.log('✓ five in a row');
+}
+
+// ---------- Word Duel
+{
+  const wd = G('wordduel');
+  assert.deepStrictEqual(wd.score('APPLE', 'APPLE'), ['g', 'g', 'g', 'g', 'g']);
+  assert.deepStrictEqual(wd.score('PAPER', 'APPLE'), ['y', 'y', 'g', 'y', 'x']);
+  assert.deepStrictEqual(wd.score('LLAMA', 'HELLO'), ['y', 'y', 'x', 'x', 'x'], 'duplicate letters only count once each');
+  const s = wd.create(0);
+  s.answer = 'HAPPY';
+  assert(wd.act(s, 1, { word: 'HELLO' }), 'turns enforced');
+  assert(wd.act(s, 0, { word: 'HI' }), '5 letters required');
+  ok(wd.act(s, 0, { word: 'hello' }));
+  assert.strictEqual(s.turn, 1);
+  assert.strictEqual(wd.view(s, 1).answer, null, 'answer hidden while playing');
+  ok(wd.act(s, 1, { word: 'HAPPY' }));
+  assert.strictEqual(s.winner, 1);
+  const { FIVE } = require('../games/words');
+  assert(FIVE.length > 100 && FIVE.every((w) => /^[A-Z]{5}$/.test(w)), 'word list is clean');
+  console.log('✓ word duel');
+}
+
+// ---------- Word Scramble
+{
+  const sc = G('scramble');
+  let t = 1000;
+  const s = sc.create(0, t);
+  const word = s.words[0].word;
+  assert.notStrictEqual(s.scrambled, word, 'scrambled differs');
+  assert.deepStrictEqual([...s.scrambled].sort(), [...word].sort(), 'same letters');
+  assert.strictEqual(sc.act(s, 0, { text: 'nope' }, t), 'Not quite! Keep trying.');
+  assert(!sc.tick(s, t + 5000));
+  assert(sc.tick(s, t + 12500) && s.hint, 'hint after 12s');
+  ok(sc.act(s, 1, { text: word.toLowerCase() }, t + 13000));
+  assert.deepStrictEqual(s.points, [0, 1]);
+  assert(sc.act(s, 0, { text: word }, t + 13100), 'no double points during reveal');
+  assert(sc.tick(s, t + 16100)); assert.strictEqual(s.roundNo, 1);
+  t += 16100;
+  assert(sc.tick(s, t + 30001)); assert.strictEqual(s.phase, 'reveal', 'times out');
+  for (let i = 0; i < 20 && !s.over; i++) { t += 40000; sc.tick(s, t); }
+  assert(s.over); assert.strictEqual(s.winner, 1);
+  console.log('✓ word scramble');
+}
+
+// ---------- Doodle & Guess
+{
+  const dg = G('doodle');
+  let t = 0;
+  const s = dg.create(0, t);
+  assert.strictEqual(dg.view(s, 1).options, null, 'guesser cannot see options');
+  assert(dg.act(s, 1, { type: 'choose', word: s.options[0] }, t), 'only drawer chooses');
+  ok(dg.act(s, 0, { type: 'choose', word: s.options[1] }, t));
+  const word = s.word;
+  assert.strictEqual(dg.view(s, 1).word, null, 'guesser cannot see word');
+  ok(dg.act(s, 0, { type: 'stroke', pts: [[0.1, 0.1], [0.5, 0.5]], color: '#222222', size: 0.014 }, t));
+  assert(dg.act(s, 1, { type: 'stroke', pts: [[0.1, 0.1]], color: '#222222', size: 0.014 }, t), 'guesser cannot draw');
+  assert(dg.act(s, 0, { type: 'stroke', pts: [[0.1, 0.1]], color: 'red; x', size: 0.014 }, t), 'bad colour rejected');
+  ok(dg.act(s, 1, { type: 'guess', text: 'zzz' }, t + 1000));
+  ok(dg.act(s, 1, { type: 'guess', text: word.toLowerCase() }, t + 5000)); // 75s left → 8 pts
+  assert.deepStrictEqual(s.points, [4, 8]);
+  assert(dg.tick(s, t + 9100)); assert.strictEqual(s.drawer, 1, 'roles swap');
+  assert(dg.tick(s, t + 9100 + 20001)); assert.strictEqual(s.phase, 'drawing', 'auto-picks a word');
+  t += 29101;
+  assert(dg.tick(s, t + 40001) && s.hint, 'hint at half time');
+  assert(dg.tick(s, t + 80001)); assert.strictEqual(s.result.guessed, false);
+  for (let i = 0; i < 20 && !s.over; i++) { t += 100000; dg.tick(s, t); }
+  assert(s.over);
+  console.log('✓ doodle & guess');
+}
+
+// ---------- Rock Paper Scissors
+{
+  const r = G('rps');
+  const s = r.create(0);
+  ok(r.act(s, 0, { pick: 'rock' }));
+  assert(r.act(s, 0, { pick: 'paper' }), 'cannot change pick');
+  assert.strictEqual(r.view(s, 1).myPick, null); assert(r.view(s, 1).oppPicked);
+  assert(!('picks' in r.view(s, 1)), 'opponent pick stays secret');
+  ok(r.act(s, 1, { pick: 'scissors' }));
+  assert.deepStrictEqual(s.wins, [1, 0]);
+  for (let i = 0; i < 2; i++) { ok(r.act(s, 0, { pick: 'paper' })); ok(r.act(s, 1, { pick: 'rock' })); }
+  assert(s.over); assert.strictEqual(s.winner, 0);
+  console.log('✓ rock paper scissors');
+}
+
+// ---------- Snakes & Ladders
+{
+  const sl = G('snakes');
+  const s = sl.create(0);
+  s.nextRoll = 4; ok(sl.act(s, 0, { type: 'roll' }));
+  assert.strictEqual(s.pos[0], 14, 'ladder 4 → 14');
+  s.nextRoll = 6; ok(sl.act(s, 1, { type: 'roll' }));
+  assert.strictEqual(s.turn, 1, 'six rolls again');
+  s.pos[1] = 11; s.nextRoll = 6; ok(sl.act(s, 1, { type: 'roll' }));
+  assert.strictEqual(s.pos[1], 7, 'snake 17 → 7');
+  s.pos[1] = 99; s.nextRoll = 3; s.turn = 1; ok(sl.act(s, 1, { type: 'roll' }));
+  assert.strictEqual(s.pos[1], 99, 'must land exactly on 100');
+  s.pos[0] = 97; s.nextRoll = 3; ok(sl.act(s, 0, { type: 'roll' }));
+  assert(s.over); assert.strictEqual(s.winner, 0);
+  console.log('✓ snakes & ladders');
+}
+
+// ---------- Word Conversion
+{
+  const wl = G('wordladder');
+  const dict = require('../games/dictionary');
+  const { valid, common } = dict.lists(4);
+  // Every generated puzzle is solvable through everyday words.
+  for (let i = 0; i < 25; i++) {
+    const s = wl.create(i);
+    const path = dict.route(s.from, s.to, common);
+    assert(path && path.length >= 4 && path.length <= 6, `solvable in 3-5 steps: ${s.from}->${s.to}`);
+    assert(path.every((w) => valid.has(w)));
+  }
+  const s = wl.create(0);
+  s.from = 'WALK'; s.to = 'CAKE'; s.chain = [{ word: 'WALK', by: null }];
+  assert.strictEqual(wl.view(s, 0).steps, 4);
+  assert(wl.act(s, 1, { type: 'move', word: 'TALK' }), 'turns enforced');
+  assert(wl.act(s, 0, { type: 'move', word: 'TAKE' }), 'only one letter may change');
+  assert(wl.act(s, 0, { type: 'move', word: 'WALKS' }), 'length fixed');
+  assert(wl.act(s, 0, { type: 'move', word: 'WAXK' }), 'must be a real word');
+  ok(wl.act(s, 0, { type: 'move', word: 'talk' }));
+  assert(wl.act(s, 1, { type: 'move', word: 'WALK' }), 'no reusing words');
+  ok(wl.act(s, 1, { type: 'hint' }));
+  const hint = wl.view(s, 1).hint;
+  assert(hint && wl.view(s, 0).hint === null, 'hint is private');
+  assert.strictEqual(wl.view(s, 1).hintsLeft, 1);
+  ok(wl.act(s, 1, { type: 'move', word: hint }));
+  // Finish along the best route.
+  while (!s.over) {
+    const cur = s.chain[s.chain.length - 1].word;
+    const next = dict.friendlyRoute(cur, s.to, 4, new Set(s.chain.map((c) => c.word).filter((w) => w !== cur)))[1];
+    ok(wl.act(s, s.turn, { type: 'move', word: next }));
+  }
+  assert.strictEqual(s.chain[s.chain.length - 1].word, 'CAKE');
+  assert.strictEqual(s.winner, s.chain[s.chain.length - 1].by, 'whoever makes the target wins');
+  // Two passes in a row = draw with a route shown.
+  const p = wl.create(0);
+  ok(wl.act(p, 0, { type: 'pass' })); ok(wl.act(p, 1, { type: 'pass' }));
+  assert.strictEqual(p.winner, 'draw'); assert(p.solution[p.solution.length - 1] === p.to);
+  console.log('✓ word conversion (solvable puzzles, one-letter rule, dictionary, hints, win, pass-draw)');
+}
+
+// ---------- Custom words
+{
+  const { cleanList } = require('../games/custom');
+  assert.deepStrictEqual(cleanList(' mango, Goa ,x, mango, 12ab, our  dog ', { min: 3, max: 8 }), { ok: ['MANGO', 'GOA', 'OURDOG'], bad: ['x', '12ab'] });
+  assert.deepStrictEqual(cleanList('our  dog, taj mahal', { min: 2, max: 24, spaces: true }).ok, ['OUR DOG', 'TAJ MAHAL']);
+  const wd = G('wordduel');
+  const s = wd.create(0, 0, { words: ['JAAN'], mode: 'only' });
+  assert.strictEqual(s.answer, 'JAAN'); assert.strictEqual(wd.view(s, 0).len, 4);
+  assert(wd.act(s, 0, { word: 'HELLO' }), 'guess must match custom length');
+  ok(wd.act(s, 0, { word: 'jaan' })); assert.strictEqual(s.winner, 0);
+  const sc = G('scramble').create(0, 0, { words: ['BIRYANI', 'GOA'], mode: 'only' });
+  assert.strictEqual(sc.total, 2, 'fewer custom words = fewer rounds');
+  assert(sc.words.every((w) => ['BIRYANI', 'GOA'].includes(w.word) && w.cat === 'Your words'));
+  const mix = G('scramble').create(0, 0, { words: ['GOA'], mode: 'mix' });
+  assert.strictEqual(mix.total, 7, 'mix keeps all rounds');
+  const dg = G('doodle').create(0, 0, { words: ['OUR DOG'], mode: 'only' });
+  assert.deepStrictEqual([...new Set(dg.options)], ['OUR DOG'], 'single custom word still playable');
+  const dgm = G('doodle');
+  ok(dgm.act(dg, 0, { type: 'choose', word: 'OUR DOG' }, 0));
+  ok(dgm.act(dg, 1, { type: 'guess', text: 'ourdog' }, 1000));
+  assert(dg.result.guessed, 'spaces ignored when guessing');
+  console.log('✓ custom words (cleaning, only/mix, any length, small lists)');
+}
+
+// ---------- Ludo
+{
+  const L = G('ludo');
+  const s = L.create(0);
+  s.nextRoll = 3; ok(L.act(s, 0, { type: 'roll' }));
+  assert.strictEqual(s.turn, 1, 'no 6 = no token out, turn passes');
+  s.nextRoll = 6; ok(L.act(s, 1, { type: 'roll' }));
+  assert.deepStrictEqual(s.tokens[1], [0, -1, -1, -1], 'identical choices auto-move');
+  assert.strictEqual(s.turn, 1, '6 = roll again');
+  s.nextRoll = 4; ok(L.act(s, 1, { type: 'roll' }));
+  assert.strictEqual(s.tokens[1][0], 4, 'single token auto-moves');
+  // Capture: put player 0 where player 1's token sits (abs 30 = p0 progress 30).
+  s.turn = 0; s.tokens[0] = [26, -1, -1, -1]; s.phase = 'roll';
+  s.nextRoll = 4; ok(L.act(s, 0, { type: 'roll' }));
+  assert.strictEqual(s.tokens[1][0], -1, 'captured token goes home to base');
+  assert.strictEqual(s.turn, 0, 'capture = extra roll');
+  // Safe squares protect.
+  s.tokens[1] = [8, -1, -1, -1]; s.tokens[0] = [30, -1, -1, -1]; // p1 at abs 34 (star)
+  s.nextRoll = 4; ok(L.act(s, 0, { type: 'roll' }));
+  assert.strictEqual(s.tokens[1][0], 8, 'no capture on a star');
+  // Exact roll needed for home; choose between tokens.
+  s.turn = 0; s.phase = 'roll'; s.tokens[0] = [54, 10, 20, -1];
+  s.nextRoll = 3; ok(L.act(s, 0, { type: 'roll' }));
+  assert.strictEqual(s.phase, 'move'); assert.deepStrictEqual(L.view(s, 0).movable, [1, 2], '54+3 overshoots home');
+  assert(L.act(s, 0, { type: 'move', token: 0 }), 'cannot move overshooting token');
+  ok(L.act(s, 0, { type: 'move', token: 1 }));
+  s.turn = 0; s.phase = 'roll'; s.tokens[0] = [54, 56, 56, 56];
+  s.nextRoll = 2; ok(L.act(s, 0, { type: 'roll' }));
+  assert(s.over); assert.strictEqual(s.winner, 0);
+  // Three sixes end the turn.
+  const t = L.create(0);
+  for (let i = 0; i < 3; i++) { t.nextRoll = 6; ok(L.act(t, 0, { type: 'roll' })); if (t.phase === 'move') ok(L.act(t, 0, { type: 'move', token: L.view(t, 0).movable[0] })); }
+  assert.strictEqual(t.turn, 1, 'three 6s pass the turn');
+  console.log('✓ ludo (enter on 6, extra rolls, capture, safe stars, exact home, win, three sixes)');
+}
+
+// ---------- Emoji Charades
+{
+  const E = G('emoji');
+  const s = E.create(0, 0);
+  assert(E.act(s, 0, { type: 'set', answer: 'Sholay', clue: 'two guys 🔥' }, 0), 'letters not allowed in clue');
+  ok(E.act(s, 0, { type: 'set', answer: 'Sholay', clue: '🔥🐎🤠', cat: 'Bollywood movie' }, 0));
+  assert.strictEqual(E.view(s, 1).answer, null, 'guesser cannot see answer');
+  ok(E.act(s, 0, { type: 'clue', clue: '🏜️' }, 1000));
+  ok(E.act(s, 1, { type: 'guess', text: 'deewar' }, 2000));
+  assert.strictEqual(s.phase, 'guessing');
+  ok(E.act(s, 1, { type: 'guess', text: 'shoolay' }, 3000)); // one typo on a 6-letter answer is ok
+  assert.strictEqual(s.phase, 'reveal'); assert.deepStrictEqual(s.points, [5, 9]);
+  assert(E.tick(s, 8000)); assert.strictEqual(s.setter, 1, 'roles swap');
+  ok(E.act(s, 1, { type: 'random' }, 8000));
+  assert(E.view(s, 1).suggestion && !E.view(s, 0).suggestion, 'suggestion only for the setter');
+  console.log('✓ emoji charades');
+}
+
+// ---------- Lucky 50
+{
+  const P = G('pig');
+  const s = P.create(0);
+  assert(P.act(s, 0, { type: 'bank' }), 'must roll before banking');
+  s.nextRoll = 5; ok(P.act(s, 0, { type: 'roll' }));
+  s.nextRoll = 4; ok(P.act(s, 0, { type: 'roll' }));
+  ok(P.act(s, 0, { type: 'bank' }));
+  assert.deepStrictEqual(s.scores, [9, 0]); assert.strictEqual(s.turn, 1);
+  s.nextRoll = 6; ok(P.act(s, 1, { type: 'roll' }));
+  s.nextRoll = 1; ok(P.act(s, 1, { type: 'roll' }));
+  assert.deepStrictEqual(s.scores, [9, 0], 'a 1 loses the turn total'); assert.strictEqual(s.turn, 0);
+  s.scores[0] = 47; s.nextRoll = 3; ok(P.act(s, 0, { type: 'roll' }));
+  assert(s.over); assert.strictEqual(s.winner, 0);
+  console.log('✓ lucky 50');
+}
+
+// ---------- Quick Draw
+{
+  const Q = G('quickdraw');
+  let now = 0;
+  const s = Q.create(0, now);
+  const go = s.goAt;
+  ok(Q.act(s, 0, { ms: 250 }, go + 300));
+  ok(Q.act(s, 1, { ms: 310 }, go + 350));
+  assert.deepStrictEqual(s.wins, [1, 0]); assert.strictEqual(s.phase, 'reveal');
+  assert(Q.tick(s, go + 3000)); assert.strictEqual(s.phase, 'wait');
+  ok(Q.act(s, 0, { early: true }, s.goAt - 1000));
+  ok(Q.act(s, 1, { ms: 400 }, s.goAt + 450));
+  assert.deepStrictEqual(s.wins, [1, 1], 'false start loses');
+  Q.tick(s, s.endsAt);
+  ok(Q.act(s, 1, { ms: 200 }, s.goAt - 2000)); // client says 200ms but tapped way before GO
+  assert(s.taps[1].early, 'server catches early taps');
+  now = s.goAt + 5000; assert(Q.tick(s, now)); assert.deepStrictEqual(s.wins, [1, 1], 'no tap + early = nobody scores');
+  console.log('✓ quick draw');
+}
+
+// ---------- Name Place Animal Thing
+{
+  const N = G('npat');
+  let t = 0;
+  const s = N.create(0, t);
+  s.letter = 'M';
+  assert.deepStrictEqual(s.cats, ['Name', 'Place', 'Animal', 'Thing']);
+  assert.deepStrictEqual(N.act(s, 0, { type: 'draft', answers: ['Meera'] }, t), { quiet: true }, 'autosave is quiet');
+  assert.strictEqual(N.view(s, 1).theirs, null, 'partner answers hidden while filling');
+  ok(N.act(s, 0, { type: 'done', answers: ['Meera', 'Mumbai', 'Monkey', 'Mug'] }, 5000));
+  assert.strictEqual(s.endsAt, 15000, 'STOP leaves 10 seconds');
+  // Partner never presses STOP; their autosaved draft is used when time runs out.
+  N.act(s, 1, { type: 'draft', answers: ['Mohan', 'mumbai', 'Parrot', 'Mirror'] }, 6000);
+  assert(N.tick(s, 15000)); assert.strictEqual(s.phase, 'review');
+  assert.deepStrictEqual(N.view(s, 0).theirs, ['Mohan', 'mumbai', 'Parrot', 'Mirror']);
+  ok(N.act(s, 0, { type: 'reject', k: 3, on: true }, 16000)); // Asha rejects "Mirror"? (just testing)
+  ok(N.act(s, 0, { type: 'confirm' }, 16000));
+  ok(N.act(s, 1, { type: 'confirm' }, 17000));
+  assert.deepStrictEqual(s.roundPts, [[10, 5, 10, 10], [10, 5, 0, 0]], 'same = 5, unique = 10, wrong letter / rejected = 0');
+  assert.deepStrictEqual(s.points, [35, 15]);
+  assert(N.tick(s, 17000 + 12000)); assert.strictEqual(s.roundNo, 1); assert.strictEqual(s.phase, 'fill');
+  // Custom categories.
+  const c = N.custom.clean('movie, food, Food, 123, song');
+  assert.deepStrictEqual(c, { ok: ['Movie', 'Food', 'Song'], bad: ['123'] });
+  assert.deepStrictEqual(N.create(0, 0, { words: c.ok, mode: 'only' }).cats, ['Movie', 'Food', 'Song']);
+  assert.deepStrictEqual(N.create(0, 0, { words: c.ok, mode: 'mix' }).cats, ['Name', 'Place', 'Animal', 'Thing', 'Movie', 'Food']);
+  console.log('✓ name place animal thing (stop timer, autosave, review, rejects, scoring, custom categories)');
+}
+
+// ---------- Draw Together
+{
+  const D = G('drawtogether');
+  const s = D.create(0);
+  const st = { type: 'stroke', pts: [[0.1, 0.1], [0.2, 0.2]], color: '#222222', size: 0.014 };
+  ok(D.act(s, 0, st)); ok(D.act(s, 1, st)); ok(D.act(s, 0, st));
+  ok(D.act(s, 1, { type: 'undo' }));
+  assert.deepStrictEqual(s.strokes.map((x) => x.by), [0, 0], 'undo removes only your own last stroke');
+  assert(D.act(s, 1, { type: 'undo' }), 'nothing of yours left to undo');
+  assert(D.act(s, 0, { ...st, color: 'url(x)' }), 'bad colour rejected');
+  ok(D.act(s, 1, { type: 'clear' }));
+  assert.strictEqual(s.strokes.length, 0); assert.strictEqual(s.clears, 1);
+  assert(D.liveOk(s, 0) && D.liveOk(s, 1), 'both can stream live');
+  const dg = G('doodle'); const d = dg.create(0, 0);
+  assert(!dg.liveOk(d, 0), 'doodle: no live strokes while choosing');
+  console.log('✓ draw together');
+}
+
+console.log('\nAll unit tests passed.');

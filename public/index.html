@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1c1426" />
+  <title>Duo Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" id="brand">🎲 Duo Arcade</a>
+    <div class="me" id="meLabel"></div>
+  </header>
+
+  <!-- Welcome -->
+  <section class="screen" id="welcome" hidden>
+    <div class="card narrow">
+      <h1>Hey you 👋</h1>
+      <p class="muted">Game night for two, wherever you both are.</p>
+      <form id="welcomeForm">
+        <label>Your name
+          <input id="nameInput" maxlength="20" autocomplete="nickname" required placeholder="e.g. Jaan" />
+        </label>
+        <label id="codeLabel" hidden>Access code
+          <input id="codeInput" type="password" autocomplete="current-password" placeholder="The secret word" />
+        </label>
+        <p class="error" id="welcomeError"></p>
+        <button class="btn primary" type="submit">Let's play</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Lobby -->
+  <section class="screen" id="lobby" hidden>
+    <div id="openRooms"></div>
+    <h2>Pick a game</h2>
+    <p class="muted">Start a game, then send your partner the room code — or they'll see it pop up right here.</p>
+    <div class="game-grid" id="gameGrid"></div>
+    <form class="join" id="joinForm">
+      <input id="joinCode" maxlength="4" placeholder="ROOM CODE" autocomplete="off" />
+      <button class="btn" type="submit">Join</button>
+    </form>
+    <p class="error" id="lobbyError"></p>
+  </section>
+
+  <!-- Room -->
+  <section class="screen" id="room" hidden>
+    <div class="room-head">
+      <div>
+        <div class="room-title" id="roomTitle"></div>
+        <button class="code-chip" id="roomCode" title="Copy room code"></button>
+      </div>
+      <div class="head-btns">
+        <button class="btn ghost small" id="rulesBtn">📖 Rules</button>
+        <button class="btn ghost small" id="wordsBtn" hidden>✏️ Our words</button>
+        <button class="btn ghost small" id="resignBtn" hidden>🏳️ Give up</button>
+        <button class="btn ghost small" id="leaveBtn">Leave</button>
+      </div>
+    </div>
+    <div class="scoreboard" id="scoreboard"></div>
+    <div class="status" id="status"></div>
+    <div class="room-body">
+      <div class="game-wrap">
+        <div id="game"></div>
+        <div class="after" id="after"></div>
+      </div>
+      <aside class="chat" id="chat">
+        <button class="chat-toggle" id="chatToggle">💬 Chat <span class="badge" id="chatBadge" hidden></span></button>
+        <div class="chat-panel">
+          <div class="reactions" id="reactions"></div>
+          <div class="messages" id="messages"></div>
+          <form class="chat-form" id="chatForm">
+            <input id="chatInput" maxlength="300" placeholder="Say something sweet…" autocomplete="off" />
+            <button class="btn small primary" type="submit">Send</button>
+          </form>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <div class="modal" id="rulesModal" hidden>
+    <div class="modal-box">
+      <h2><span id="rulesTitle"></span><button class="x-btn" id="rulesClose" aria-label="Close">✕</button></h2>
+      <ol id="rulesList"></ol>
+      <p class="muted small">In every game: “Give up” hands the round to your partner, and “Play again” starts a new round with the other player going first.</p>
+    </div>
+  </div>
+
+  <div class="modal" id="wordsModal" hidden>
+    <div class="modal-box">
+      <h2><span id="wordsTitle">✏️ Our words</span><button class="x-btn" id="wordsClose" aria-label="Close">✕</button></h2>
+      <p class="muted" id="wordsHelp"></p>
+      <textarea id="wordsInput" rows="6" placeholder="Separate words with commas, e.g.  mango, goa, our dog, sunset"></textarea>
+      <div class="words-mode">
+        <label><input type="radio" name="wordsMode" value="only" checked /> Only our words</label>
+        <label><input type="radio" name="wordsMode" value="mix" /> Mix with the built-in words</label>
+      </div>
+      <p class="muted small">🤫 Your partner only sees how many words you added, not the words — so you can set them as a surprise. This browser remembers your list for next time. Leave it empty to go back to the built-in words.</p>
+      <p class="error" id="wordsError"></p>
+      <div class="row">
+        <button class="btn primary" id="wordsRestart">Save &amp; start a new round</button>
+        <button class="btn" id="wordsSave">Save for the next round</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <div class="float-layer" id="floatLayer"></div>
+  <div class="conn" id="conn" hidden>Reconnecting…</div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/games.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

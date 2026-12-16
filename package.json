@@ -1,0 +1,21 @@
+{
+  "name": "duo-arcade",
+  "version": "1.0.0",
+  "description": "A private two-player game portal: Connect 4, Tic Tac Toe, Color Clash, Bollywood, Battleship",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/unit.js && node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "wordlist-english": "^1.2.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}
