@@ -5,7 +5,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights', 'flood', 'worlds', 'heist', 'kitchen']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights', 'flood', 'worlds', 'heist', 'portal', 'kitchen']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -701,6 +701,40 @@ console.log('✓ every game has rules');
   assert(K.tick(s, o.at + o.ms)); assert.strictEqual(s.hearts, 4); assert(K.act(s, 0, { type: 'bin', level: 9 }).quiet);
   s.hearts = 1; s.orders[0].ms = 0; K.tick(s, T0 + 9e6); assert(s.over && s.winner === 'draw');
   console.log(`✓ tiny kitchen (random shifts winnable ${won}/60, chopping, cooking, passing, secret orders, hearts)`);
+}
+
+// ---------- Portal Pals
+{
+  const Po = G('portal');
+  const E = require('../public/portal-engine'); const { solve } = require('./portal-solver'); const WILD = require('../public/portal-seeds');
+  assert.strictEqual(JSON.stringify(E.build(6, 7)), JSON.stringify(E.build(6, 7)), 'both browsers build the same room');
+  // Rooms, searched with the real physics (more: node test/portal-solver.js 350)
+  const check = (L, tag) => { const r = solve(L); assert(r.ok, `${tag} can be finished`); assert(!r.stuck, `${tag}: you can't get stuck`); assert(!r.solo, `${tag} needs portals`); };
+  for (let i = 0; i < 42; i++) { const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1, E.ROOMS[i % E.ROOMS.length]); check(L, `${L.name} ${L.seed}`); }
+  assert(WILD.length > 100 && new Set(WILD).size === WILD.length, 'plenty of wild rooms');
+  for (let i = 0; i < 8; i++) { const seed = WILD[Math.floor(Math.random() * WILD.length)]; check(E.build(seed, 9, 'wild', i % 2 === 1), `wild ${seed}`); }
+  const kinds = new Set([...Array(200).keys()].map((i) => E.build(i * 31 + 1, 8).name)); assert.strictEqual(kinds.size, E.ROOMS.length + 1, 'every kind turns up');
+  assert(E.build(77, 1).name === 'glass', 'the first room is a gentle one');
+  // Portals: speed is kept, and one end alone does nothing
+  const L = { solids: [{ x: 0, y: 0, w: 40, h: 1 }, { x: 0, y: 0, w: 1, h: 40 }], slabs: [], gates: [], lifts: [], spikes: [], plates: [], glass: [], panels: [{ x: 5, y: 1, nx: 0, ny: 1 }, { x: 1, y: 10, nx: 1, ny: 0 }, { x: 10, y: 1, nx: 0, ny: 1 }] };
+  const drop = (portals, h) => { const p = E.newPlayer({ x: 4.6, y: h }); p.ground = false; let fast = 0; let high = 0; for (let i = 0; i < 90; i++) { E.step(L, p, 0, { dir: 0, jump: false }, 1 / 60, { active: new Set(), portals }); if (p.warps === 1) { fast = Math.max(fast, p.vx); high = Math.max(high, p.y); } } return { p, fast, high }; };
+  assert.strictEqual(drop([0, null], 6).p.warps, 0, 'one end does nothing');
+  assert(drop([0, 1], 6).fast > 18 && drop([0, 1], 2).fast < 11, 'fall far, fly fast'); const up = drop([0, 2], 6).high; assert(up > 4.5 && up < 6.5, 'out of a floor about as high as you fell');
+  // Aiming: ahead of you, not through walls, through glass, next one on the next shot, never on your partner's
+  const A = { ...L, solids: [...L.solids, { x: 7, y: 1, w: 1, h: 3, glass: false }] }; const me = { x: 3, y: 1 };
+  assert.strictEqual(E.target(L, me, 0, 1, [null, null]), 0); assert.strictEqual(E.target(L, me, 0, 1, [0, null]), 2, 'the next one'); assert.strictEqual(E.target(A, me, 0, 1, [0, null]), null, 'not through a wall');
+  A.solids[2].glass = true; assert.strictEqual(E.target(A, me, 0, 1, [0, null]), 2, 'through glass'); assert.strictEqual(E.target(L, me, 0, 1, [null, 0]), 2, 'not your partner’s panel'); assert.strictEqual(E.target(L, me, 0, -1, [null, null]), 1, 'behind you when you turn round');
+  // Server rules
+  const s = Po.create(0); const go = (idx, a) => Po.act(s, idx, { seed: s.seed, ...a });
+  ok(go(0, { type: 'portal', k: 0 })); assert(go(1, { type: 'portal', k: 0 }).quiet && s.portals[1] === null, 'one portal per panel'); ok(go(1, { type: 'portal', k: 1 })); assert.deepStrictEqual(s.portals, [0, 1]);
+  for (const k of [99, -1, 'x', null]) assert.strictEqual(typeof go(0, { type: 'portal', k }), 'string');
+  assert.strictEqual(Po.cleanLive(s, { p: [1, 2, 1], seed: s.seed + 1 }), null);
+  ok(go(0, { type: 'die' })); assert.strictEqual(s.hearts, 4); assert.deepStrictEqual(s.portals, [0, 1], 'portals stay');
+  const old = s.seed; ok(go(0, { type: 'door', on: true })); assert.strictEqual(s.level, 1); ok(go(1, { type: 'door', on: true })); assert.deepStrictEqual([s.level, s.hearts, s.portals], [2, 5, [null, null]]); assert.notStrictEqual(s.seed, old);
+  assert(Po.act(s, 0, { type: 'die', seed: old }).quiet && s.hearts === 5, 'old-room messages ignored');
+  ok(go(0, { type: 'skip' })); const now = s.seed; assert.strictEqual(now, s.seed); ok(go(1, { type: 'skip' })); assert.notStrictEqual(s.seed, now); assert.strictEqual(s.level, 2);
+  for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'die' })); assert(s.over && s.winner === 'draw');
+  console.log('✓ portal pals (random and wild rooms finishable, portals keep speed, aiming, hearts)');
 }
 
 // ---------- Lobby: every game is listed once, on the right side

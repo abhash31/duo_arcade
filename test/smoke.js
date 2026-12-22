@@ -286,6 +286,19 @@ async function act(s, action) {
   await act(b, { type: 'at', on: true, carrying: false, ...job }); assert(a.latest.view.carrying && b.latest.view.carrying);
   console.log('✓ museum heist (live positions, lifting together)');
 
+  // ---- Portal Pals: positions and portals reach the partner, both at the exit = next room
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'portal', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  const pr = a.latest.view.seed; liveGot = null;
+  a.emit('game:live', { p: [3, 1, 1], seed: pr }); await wait(80);
+  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [3, 1, 1], 'position relayed');
+  await act(a, { type: 'portal', k: 0, seed: pr }); await act(b, { type: 'portal', k: 1, seed: pr });
+  assert(a.latest.view.portals.every((k) => k !== null)); assert.deepStrictEqual(a.latest.view.portals, b.latest.view.portals, 'both see both ends');
+  await act(a, { type: 'door', on: true, seed: pr }); await act(b, { type: 'door', on: true, seed: pr });
+  assert.strictEqual(b.latest.view.level, 2); assert.deepStrictEqual(b.latest.view.portals, [null, null]);
+  console.log('✓ portal pals (shared portals, next room)');
+
   // ---- Tiny Kitchen: food reaches the partner over the counter
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);
   ({ code } = await emit(a, 'room:create', { game: 'kitchen', name: 'Asha' }));

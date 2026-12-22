@@ -34,6 +34,7 @@ const GAMES = {
   flood: require('./games/flood'),
   worlds: require('./games/worlds'),
   heist: require('./games/heist'),
+  portal: require('./games/portal'),
   kitchen: require('./games/kitchen'),
   npat: require('./games/npat'),
   drawtogether: require('./games/drawtogether'),

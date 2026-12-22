@@ -549,7 +549,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tw-skip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
 .tw-skip.on { border-color: var(--good); color: var(--good); }
 .tw-view { position: relative; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 26px #0009; }
-.tw-canvas, .pb-canvas, .tt-canvas, .lo-canvas, .fe-canvas, .wo-canvas, .mh-canvas { display: block; width: 100%; aspect-ratio: 14 / 19; }
+.tw-canvas, .pb-canvas, .tt-canvas, .lo-canvas, .fe-canvas, .wo-canvas, .mh-canvas, .po-canvas { display: block; width: 100%; aspect-ratio: 14 / 19; }
 .tw-banner { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: 34px; font-weight: 900; text-shadow: 0 2px 12px #000; opacity: 0; pointer-events: none; }
 .tw-banner.show { animation: twBanner 1.8s ease-out; }
 .tw-banner small { display: block; font-size: 14px; font-weight: 700; padding: 4px 20px 0; }
@@ -567,6 +567,8 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tw-btn { flex: 1; height: 76px; display: grid; place-items: center; border-radius: 18px; background: var(--panel); border: 2px solid var(--line); font-size: 24px; font-weight: 900; touch-action: none; }
 .tw-dir .tw-btn { pointer-events: none; }
 .tw-jump { font-size: 19px; cursor: pointer; background: linear-gradient(135deg, #ff7eb6, #4da3ff); border-color: transparent; color: #140d22; }
+.po-shoot { flex: .8; font-size: 30px; cursor: pointer; border-color: var(--mine); box-shadow: 0 0 14px -4px var(--mine); }
+.po-shoot.off { opacity: .45; }
 .tw-btn.on { filter: brightness(1.35); transform: scale(.96); }
 .tw-mode .after { display: none; }
 
@@ -577,7 +579,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .tw { max-width: min(460px, calc((100vh - 220px) * 14 / 19)); max-width: min(460px, calc((100dvh - 220px - var(--safe)) * 14 / 19)); }
   .tw-tip { font-size: 12px; margin: 4px 0; }
 }
-.tw-keys { display: none; text-align: center; font-size: 13px; color: var(--muted); margin: 4px 0; }
+.tw-keys { display: none; text-align: center; font-size: 13px; line-height: 1.9; color: var(--muted); margin: 4px 0; }
 .tw-keys b { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; color: var(--text); }
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) { .tw-pad { display: none; } .tw-keys { display: block; } }
 

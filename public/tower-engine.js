@@ -212,7 +212,7 @@
     }
 
     // Up / down
-    p.vy = Math.max(-16, p.vy - GRAV * dt);
+    p.vy = Math.max(-(env.maxFall || 16), p.vy - GRAV * dt);
     p.y += p.vy * dt;
     p.ground = false;
     const wasOn = p.on;
