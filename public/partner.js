@@ -7,24 +7,30 @@
 })(typeof self !== 'undefined' ? self : this, (T) => {
   const { SIZE } = T; const TICK_MS = 1000 / 60;
   const EVERY = 33; // ms between updates while moving
-  const MAX_WAIT = 150; // never hold updates back longer than this, however uneven the connection
+  const MEMORY = 5000; // ms of recent updates that decide how far behind to stay
+  const SLACK = 35; const MAX_WAIT = 150; // allow at least this much unevenness, and at most this much more than usual
   const GROUND = 1; const RIDING = 2;
   const near = (v) => Math.round(v * 1000) / 1000;
 
   /* x, y, ground, dir = what to show and touch; tx, ty, tground = exactly what they last reported.
-     base = smallest (arrival - sent) seen, late = how much later than that updates can be, play = their time being shown. */
+     trips = how long recent updates took (their clock to ours), wait = how far behind to stay, play = their time being shown. */
   const make = (at, old) => ({
     x: at.x, y: at.y, ground: true, dir: 0, dx: 0, tx: at.x, ty: at.y, tground: true, riding: false, rel: 0, spot: 0,
-    list: [], play: null, glued: false, ox: 0, oy: 0, now: 0, base: old ? old.base : null, late: old ? old.late : 45,
+    list: [], play: null, glued: false, ox: 0, oy: 0, now: 0, trips: old ? old.trips : [], wait: old ? old.wait : null,
   });
 
   function receive(m, data, now) {
     const [x, y, flags, , , dir, rel] = data.p;
     const t = Array.isArray(data.n) ? data.n[0] : now;
     const trip = now - t;
-    if (m.base === null || Math.abs(trip - m.base) > 2000) { m.base = trip; m.list = []; m.play = null; } // first update, or they reloaded the page
-    m.base = Math.min(trip, m.base + 0.05); // creeps up slowly, in case the connection changes
-    m.late = Math.max(trip - m.base, m.late * 0.998);
+    const usual = m.trips.length ? m.trips[m.trips.length - 1].trip : null;
+    if (usual === null || Math.abs(trip - usual) > 2000) { m.trips = []; m.list = []; m.play = null; } // first update, or they reloaded the page
+    // The same move can come twice (directly and through the server), and direct ones can overtake each other: keep the newest.
+    if (m.list.length && t <= m.list[m.list.length - 1].t) return;
+    m.trips = m.trips.filter((q) => now - q.now < MEMORY); m.trips.push({ now, trip });
+    // Stay as far behind as the slowest recent update, so the next one is nearly always here in time.
+    const sorted = m.trips.map((q) => q.trip).sort((a, b) => a - b);
+    m.wait = Math.max(sorted[0] + SLACK, Math.min(sorted[sorted.length - 1], sorted[sorted.length >> 1] + MAX_WAIT));
     m.now = now;
     Object.assign(m, { tx: x, ty: y, tground: !!(flags & GROUND), riding: !!(flags & RIDING) });
     if (m.riding) m.rel = rel || 0;
@@ -37,7 +43,7 @@
     const { list } = m; const newest = list[list.length - 1];
     if (m.play === null) m.play = newest.t;
     m.now += TICK_MS;
-    const goal = m.now - m.base - EVERY - TICK_MS - Math.min(MAX_WAIT, m.late);
+    const goal = m.now - m.wait - EVERY - TICK_MS;
     const behind = goal - m.play; // catch up or slow down gently, so they never seem to skip
     m.play += TICK_MS * Math.max(0.8, Math.min(1.6, 1 + behind / 250));
     for (;;) {

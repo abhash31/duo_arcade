@@ -274,6 +274,14 @@ io.on('connection', (socket) => {
     socket.to(room.code).emit('game:live', data);
   });
 
+  // Helps the two phones find each other for a direct connection (see public/direct.js). Only passed on, never stored.
+  socket.on('direct', (m) => {
+    const room = roomOf(socket.data.clientId);
+    if (!room || !room.state || !GAMES[room.game].cleanLive || !m || typeof m !== 'object') return;
+    if (JSON.stringify(m).length > 20000) return;
+    socket.to(room.code).emit('direct', m);
+  });
+
   socket.on('room:custom', ({ words, mode, restart } = {}, ack = () => {}) => {
     const room = roomOf(socket.data.clientId);
     if (!room) return ack({ error: 'Not in a room.' });

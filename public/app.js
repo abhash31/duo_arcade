@@ -93,7 +93,7 @@
     });
 
     socket.on('room:none', () => { 
-      current = null; show('lobby'); renderOpenRooms();
+      current = null; direct.stop(); show('lobby'); renderOpenRooms();
       if (history.state?.room) history.back(); // drop the entry that catches the back button
     });
     socket.on('lobby:rooms', renderOpenRooms);
@@ -101,11 +101,25 @@
     socket.on('chat:history', (list) => { $('messages').innerHTML = ''; list.forEach((m) => addMessage(m, true)); });
     socket.on('chat:msg', (m) => addMessage(m));
     socket.on('react', floatEmoji);
-    socket.on('game:live', (data) => {
-      const ui = current && window.GAME_UI[current.game];
-      if (ui && ui.live) ui.live(data);
-    });
+    socket.on('game:live', onLive);
+    socket.on('direct', (m) => direct.onSignal(m));
   }
+  function onLive(data) {
+    const ui = current && window.GAME_UI[current.game];
+    if (ui && ui.live) ui.live(data);
+  }
+  // Moves in the co-op platformers go straight to the partner's phone when possible, else through the server (direct.js).
+  const direct = window.DirectLink.create({
+    RTC: window.RTCPeerConnection,
+    signal: (m) => socket && socket.emit('direct', m),
+    viaServer: (data) => socket && socket.volatile.emit('game:live', data),
+    deliver: onLive,
+  });
+  setInterval(() => {
+    const el = $('linkInfo'); const i = direct.info();
+    el.hidden = !(current?.view && document.querySelector('.tw-canvas'));
+    if (!el.hidden) el.textContent = i.direct ? `⚡ Direct to partner · ${i.ms} ms` : '☁️ Through the server';
+  }, 1000);
 
   // ---------- Lobby ----------
   const ICONS = {
@@ -302,6 +316,7 @@
   function onState(st) {
     const prevKey = current?.view ? `${current.code}:${current.game}:${current.round}` : null;
     current = st;
+    direct.setRoom(st.view ? st.code : null, st.you === 0);
     if ($('room').hidden) { scrollTo(0, 0); if (!history.state?.room) history.pushState({ room: 1 }, ''); }
     show('room');
     $('lobbyError').textContent = '';
@@ -315,7 +330,7 @@
       oppName: names[opp] || 'your partner',
       act,
       // In-progress points may be dropped if the line is busy; pen-up / clear messages must always arrive.
-      live: (data) => socket && (data.end || data.reset ? socket.emit('game:live', data) : socket.volatile.emit('game:live', data)),
+      live: (data) => socket && (data.p ? direct.send(data) : data.end || data.reset ? socket.emit('game:live', data) : socket.volatile.emit('game:live', data)),
       fresh: prevKey !== `${st.code}:${st.game}:${st.round}`,
     };
 

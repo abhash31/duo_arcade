@@ -94,6 +94,7 @@ h1, h2 { margin: 0 0 8px; }
 .room-title { flex: 1; min-width: 0; font-size: 22px; font-weight: 800; }
 #chatBtn, #moreBtn, .chat-head { display: none; }
 .head-more { display: contents; }
+.link-info { align-self: center; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .conn.away { background: #8a5a12; }
 .code-chip { background: none; border: 1px dashed var(--line); border-radius: 999px; padding: 3px 10px; margin-top: 4px; color: var(--muted); cursor: pointer; font-size: 13px; }
 .scoreboard { display: flex; align-items: center; gap: 10px; margin: 14px 0 8px; }
@@ -687,6 +688,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   #chatBadge { position: absolute; top: -3px; right: -3px; font-style: normal; }
   .head-more { display: none; position: absolute; top: 48px; right: 0; z-index: 30; min-width: 210px; padding: 6px; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 34px #000c; }
   .head-more.open { display: flex; }
+  .link-info { align-self: flex-start; padding: 10px 12px; }
   .head-more .btn { border: none; border-radius: 10px; padding: 13px 12px; font-size: 16px; text-align: left; }
   .scoreboard { gap: 6px; margin: 2px 0 4px; }
   .player { padding: 5px 10px; border-radius: 10px; font-size: 14px; }

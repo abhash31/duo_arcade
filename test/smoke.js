@@ -208,6 +208,9 @@ async function act(s, action) {
   await act(a, { type: 'door', on: true, seed }); await act(b, { type: 'door', on: true, seed });
   assert.strictEqual(b.latest.view.stage, 2); assert.notStrictEqual(b.latest.view.seed, seed);
   assert.deepStrictEqual(b.latest.scores, [0, 0], 'co-op: no points against each other');
+  let hand = null; b.once('direct', (m) => { hand = m; });
+  a.emit('direct', { sid: 'big', junk: 'x'.repeat(30000) }); a.emit('direct', 'junk'); a.emit('direct', { sid: 's1', hello: true }); await wait(80);
+  assert.deepStrictEqual(hand, { sid: 's1', hello: true }, 'phones can find each other through the server; junk is dropped');
   console.log('✓ starlight climb (live positions, next stage)');
 
   // ---- Prison Break: positions reach the partner, being caught locks both down

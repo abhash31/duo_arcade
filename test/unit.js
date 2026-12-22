@@ -1,5 +1,6 @@
 // Rule tests that call the game modules directly (no server needed): node test/unit.js
 const assert = require('assert');
+const pending = []; // checks that finish a little later
 const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
@@ -745,4 +746,68 @@ console.log('✓ every game has rules');
   console.log('✓ standing on each other over a slow connection');
 }
 
-console.log('\nAll unit tests passed.');
+{ // The phone-to-phone shortcut: whatever happens to it, every move still goes through the server
+  const D = require('../public/direct'); const { play } = require('./two-phones');
+  const world = (opts = {}) => {
+    const w = { now: 0, timers: [], sides: [], made: 0, cut: false, refuse: false, ...opts };
+    const realSet = global.setInterval; const realClear = global.clearInterval;
+    global.setInterval = (f) => { w.timers.push(f); return f; }; global.clearInterval = (f) => { w.timers = w.timers.filter((q) => q !== f); };
+    w.end = () => { global.setInterval = realSet; global.clearInterval = realClear; };
+    class RTC { // a stand-in for the browser's RTCPeerConnection
+      constructor() { w.made++; if (w.throws) throw new Error('not allowed'); }
+      createDataChannel() { this.ch = { readyState: 'connecting', bufferedAmount: 0 }; return this.ch; }
+      async createOffer() { return { type: 'offer', pc: this }; }
+      async createAnswer() { return { type: 'answer', pc: this }; }
+      async setLocalDescription(d) { this.localDescription = d; }
+      async addIceCandidate() {}
+      async setRemoteDescription(d) {
+        if (d.type === 'offer') { this.other = d.pc; return; }
+        if (w.refuse) return; // a network that blocks direct connections: it simply never opens
+        const [a, b] = [this.ch, { readyState: 'connecting', bufferedAmount: 0 }];
+        a.send = (x) => { if (!w.cut) b.onmessage && b.onmessage({ data: x }); }; b.send = (x) => { if (!w.cut) a.onmessage && a.onmessage({ data: x }); };
+        a.readyState = 'open'; b.readyState = 'open'; d.pc.ondatachannel({ channel: b }); a.onopen();
+      }
+      close() {}
+    }
+    w.add = (i) => {
+      const s = { server: 0, got: 0 };
+      s.link = D.create({ RTC: 'RTC' in opts ? opts.RTC : RTC, clock: () => w.now, signal: (m) => Promise.resolve().then(() => w.sides[1 - i] && w.sides[1 - i].link.onSignal(m)), viaServer: () => { s.server++; }, deliver: () => { s.got++; } });
+      s.link.setRoom('ABCD', i === 0); w.sides[i] = s; return s;
+    };
+    w.run = async (ms) => { for (let t = 0; t < ms; t += 100) { w.now += 100; for (const s of w.sides) s.link.send({ p: [1, 2, 1, 0, 0, 0, 0], n: [w.now], seed: 1 }); [...w.timers].forEach((f) => f()); for (let k = 0; k < 12; k++) await Promise.resolve(); } };
+    w.add(0); w.add(1); return w;
+  };
+  pending.push((async () => {
+    let w = world(); await w.run(2000);
+    assert(w.sides.every((s) => s.link.info().direct && s.got > 10 && s.server === 20), 'connects, and the server still gets every move');
+    w.cut = true; await w.run(1000); // the shortcut dies without a word
+    assert(w.sides.every((s) => !s.link.info().direct && s.server === 30), 'noticed, and no move is missing from the server path');
+    w.cut = false; await w.run(20000);
+    assert(w.sides.every((s) => s.link.info().direct), 'comes back by itself');
+    const made = w.made; w.sides[1].link.stop(); w.add(1); await w.run(4000); // one phone reloads the page
+    assert(w.sides.every((s) => s.link.info().direct) && w.made - made <= 6, 'reconnects after a reload');
+    w.sides[0].link.onSignal('junk'); w.sides[0].link.onSignal({ sid: 'old', sdp: {} }); w.sides[1].link.onSignal({ sid: 'x', sdp: null }); w.sides[0].link.stop(); w.sides[1].link.stop();
+    assert.strictEqual(w.timers.length, 0, 'leaving the game switches it off'); w.end();
+    for (const opts of [{ refuse: true }, { throws: true }, { RTC: undefined }]) {
+      w = world(opts); await w.run(120000);
+      assert(w.sides.every((s) => s.server === 1200 && s.got === 0 && !s.link.info().direct), 'blocked or unsupported: everything goes through the server');
+      assert(w.made < 30, 'and it does not keep hammering'); w.end();
+    }
+    console.log('✓ phone-to-phone shortcut (connects, dies, comes back, blocked networks)');
+  })());
+
+  // What you see when the shortcut comes and goes: always smooth enough, never wrong, and quicker while it works.
+  const input = (i, n) => (i ? {} : { dir: n % 80 < 30 ? 1 : n % 80 >= 40 && n % 80 < 70 ? -1 : 0, jump: n % 100 === 50 });
+  const lateness = (g, from, to) => { let best = [Infinity, 0]; for (let k = 0; k < 40; k++) { let e = 0; for (let n = from; n < to; n++) e += Math.abs(g.track[n][1].seenX - g.track[n - k][0].x); if (e < best[0]) best = [e, k]; } return (best[1] * 1000) / 60; };
+  for (let seed = 1; seed <= 15; seed++) {
+    const base = { starts: [{ x: 10, y: 1 }, { x: 30, y: 1 }], input, ticks: 1500, delay: 110, jitter: 40, loss: 0, seed };
+    const up = play({ ...base, direct: () => 20 }); const off = play(base); const flaky = play({ ...base, direct: (ms) => (ms > 8000 && ms < 14000 ? null : 20) });
+    assert(lateness(up, 1000, 1480) < lateness(off, 1000, 1480) - 50, 'quicker with the shortcut');
+    assert(Math.abs(lateness(flaky, 700, 830) - lateness(off, 700, 830)) < 60, 'while it is down it is as good as the server');
+    const x = flaky.track.map((t) => t[1].seenX); const real = flaky.track.map((t) => t[0].x);
+    assert(Math.max(...x) <= Math.max(...real) + 0.01 && Math.min(...x) >= Math.min(...real) - 0.01, 'never shown where they never were');
+    for (let n = 1; n < 1500; n++) assert(Math.abs(x[n] - x[n - 1]) < 0.16, 'no teleport while switching');
+  }
+}
+
+Promise.all(pending).then(() => console.log('\nAll unit tests passed.'), (e) => { console.error(e); process.exit(1); });
