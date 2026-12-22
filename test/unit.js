@@ -4,7 +4,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights', 'flood']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights', 'flood', 'worlds']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -579,6 +579,38 @@ console.log('✓ every game has rules');
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'drown' }));
   assert(s.over && s.winner === 'draw');
   console.log('✓ flood escape (random levels escapable, rising water, valves, hearts)');
+}
+
+// ---------- Two Worlds
+{
+  const Wo = G('worlds');
+  const E = require('../public/worlds-engine');
+  const { check } = require('./worlds-solver');
+  assert.strictEqual(JSON.stringify(E.build(6, 5)), JSON.stringify(E.build(6, 5)), 'both browsers build the same level');
+  for (let i = 0; i < 6; i++) { // more: node test/worlds-solver.js 24
+    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + i); const r = check(L); const tag = `seed ${L.seed} level ${L.level} (${L.pieces})`;
+    assert(r.solvable, `${tag} can be finished`); assert.strictEqual(r.stuck.length, 0, `${tag} has no dead ends`);
+    assert(!r.solo, `${tag} needs both players`); assert(r.hits, `${tag}: every block can be hit`);
+  }
+  // Server rules, on a level with both kinds of code
+  const s = Wo.create(0); const setup = (list) => { s.map = E.build(s.seed, 1, list); s.latched = []; s.codes = Object.fromEntries(s.map.codes.map((c) => [c.id, { done: 0, misses: 0 }])); };
+  setup(['code', 'order', 'cross']);
+  const go = (idx, a) => Wo.act(s, idx, { seed: s.seed, ...a });
+  const c = s.map.codes[0]; const right = E.answer(s.map, c, 0)[0]; const wrong = c.blocks.find((b) => b.sym !== right).sym;
+  assert(go(c.reader, { type: 'block', id: c.id, sym: right, misses: 0 }), 'the reader can’t open their own door');
+  ok(go(1 - c.reader, { type: 'block', id: c.id, sym: wrong, misses: 0 })); assert.strictEqual(s.hearts, 4, 'a wrong block costs a heart');
+  assert(go(1 - c.reader, { type: 'block', id: c.id, sym: right, misses: 0 }).quiet, 'a late hit on the old code is ignored'); assert.strictEqual(s.hearts, 4);
+  ok(go(1 - c.reader, { type: 'block', id: c.id, sym: E.answer(s.map, c, 1)[0], misses: 1 })); assert(s.latched.includes(c.id), 'the new code opens it');
+  const o = s.map.codes.find((x) => x.len === 3); const seq = E.answer(s.map, o, 0); assert.strictEqual(new Set(seq).size, 3);
+  for (const sym of seq) { assert(!s.latched.includes(o.id)); ok(go(1 - o.reader, { type: 'block', id: o.id, sym, misses: 0 })); }
+  assert(s.latched.includes(o.id), 'three in order opens it');
+  const btn = s.map.worlds[0].buttons[0]; assert(go(1, { type: 'button', id: btn.id }), 'you can’t press buttons in the other world'); ok(go(0, { type: 'button', id: btn.id }));
+  const old = s.seed; ok(go(0, { type: 'exit', on: true })); assert.strictEqual(s.level, 1); ok(go(1, { type: 'exit', on: true }));
+  assert.strictEqual(s.level, 2); assert.strictEqual(s.hearts, 5); assert.notStrictEqual(s.seed, old, 'new random level');
+  assert(Wo.act(s, 0, { type: 'die', seed: old }).quiet && s.hearts === 5, 'old-level messages ignored');
+  for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'die' }));
+  assert(s.over && s.winner === 'draw');
+  console.log('✓ two worlds (random levels finishable, codes, separate worlds, hearts)');
 }
 
 console.log('\nAll unit tests passed.');

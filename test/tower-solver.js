@@ -41,8 +41,10 @@ function hops(L, who, from, env) {
 
 /* opts (used by Prison Break):
    always  ids that count as active all the time     deadly(p, who, active)  extra ways to be caught
+   worlds  [level as box 0 sees it, as box 1 sees it]
    respawn false = no 'back to the start alone' rule  cards / syncs are read from the level itself */
 function solve(L, opts = {}) {
+  const seenBy = (who) => (opts.worlds ? opts.worlds[who] : L); // Two Worlds: each box has its own version of the level
   const cards = L.cards || []; const syncs = L.syncs || [];
   const ids = [...new Set([...L.plates, ...L.buttons].map((p) => p.id))];
   // Places that matter: starts, plates, switches, boost spots, each floor's entry and the door.
@@ -51,7 +53,7 @@ function solve(L, opts = {}) {
     ...L.entries.map((s) => ({ ...s, kind: 'entry' })),
     ...L.spots.map((s) => ({ ...s, kind: 'boost' })),
     ...L.plates.map((p) => ({ x: p.x + 0.1, y: p.y, kind: 'plate', plate: p })),
-    ...L.buttons.map((b) => ({ x: b.x, y: b.y, kind: 'button', id: b.id })),
+    ...L.buttons.map((b) => ({ x: b.x, y: b.y, kind: 'button', id: b.id, who: b.who })),
     ...cards.map((c, i) => ({ x: c.x, y: c.y, kind: 'card', who: c.who, id: `card${i}` })),
     { x: L.door.x + 0.6, y: L.door.y, kind: 'door' },
   ];
@@ -71,7 +73,7 @@ function solve(L, opts = {}) {
       const at = queue.pop();
       const k = key(at);
       if (!graph.has(k)) {
-        const res = hops(L, who, at, env);
+        const res = hops(seenBy(who), who, at, env);
         L.lifts.forEach((l, i) => { // a lift carries whoever stands on it to its current end
           const idle = act.has(l.id) ? l.y0 : l.y1;
           if (Math.abs(at.y - idle) < 0.05 && at.x + 0.4 > l.x && at.x + 0.4 < l.x + l.w) res.out.push({ x: at.x, y: env.lifts[i] });
@@ -110,7 +112,7 @@ function solve(L, opts = {}) {
       if (other.plate && E.pressing({ ...other, ground: true }, 1 - who, other.plate)) active.add(other.plate.id);
       const spots = reach(who, goals[st.at[who]], active, other.kind === 'boost' ? { x: other.x, y: other.y } : null);
       goals.forEach((g, gi) => {
-        if (gi === st.at[who] || (g.kind === 'card' && g.who !== who) || !arrived(spots, g)) return;
+        if (gi === st.at[who] || (g.who !== undefined && g.who !== who) || !arrived(spots, g)) return;
         const latched = new Set(st.latched);
         if (g.kind === 'button' || g.kind === 'card') latched.add(g.id);
         const at = [...st.at]; at[who] = gi;

@@ -32,6 +32,7 @@ const GAMES = {
   tied: require('./games/tied'),
   lights: require('./games/lights'),
   flood: require('./games/flood'),
+  worlds: require('./games/worlds'),
   npat: require('./games/npat'),
   drawtogether: require('./games/drawtogether'),
 };

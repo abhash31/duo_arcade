@@ -259,6 +259,18 @@ async function act(s, action) {
   assert.strictEqual(a.latest.view.hearts, 4); assert(a.latest.view.elapsed < 200, 'water starts over');
   console.log('✓ flood escape (live positions, water reset)');
 
+  // ---- Two Worlds: ghosts reach the partner, a code entered by one opens the other's door
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'worlds', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  const we = require('../public/worlds-engine'); const place = a.latest.view; const map = we.build(place.seed, place.level);
+  liveGot = null;
+  a.emit('game:live', { p: [2, 1, 1], seed: place.seed }); await wait(80);
+  assert.deepStrictEqual(liveGot && liveGot.p, [2, 1, 1], 'ghost relayed');
+  const [w0, w1] = map.worlds; const press = w0.buttons[0] ? [0, w0.buttons[0].id] : w1.buttons[0] ? [1, w1.buttons[0].id] : null;
+  if (press) { await act(a.latest.you === press[0] ? a : b, { type: 'button', id: press[1], seed: place.seed }); assert(a.latest.view.latched.includes(press[1]) && b.latest.view.latched.includes(press[1])); }
+  console.log('✓ two worlds (ghosts, buttons reach the other world)');
+
   // ---- Reconnect keeps you in the room
   const id = 'test-r-' + Date.now();
   const r1 = client(id);
