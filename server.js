@@ -29,6 +29,7 @@ const GAMES = {
   quickdraw: require('./games/quickdraw'),
   tower: require('./games/tower'),
   prison: require('./games/prison'),
+  tied: require('./games/tied'),
   npat: require('./games/npat'),
   drawtogether: require('./games/drawtogether'),
 };
@@ -258,7 +259,7 @@ io.on('connection', (socket) => {
     const game = GAMES[room.game];
     const idx = room.players.findIndex((p) => p.clientId === socket.data.clientId);
     if (!game.liveOk || !game.liveOk(room.state, idx)) return;
-    if (game.cleanLive) { // position updates (Starlight Climb, Prison Break)
+    if (game.cleanLive) { // position updates (the co-op platformers)
       const clean = game.cleanLive(room.state, data);
       if (clean) socket.to(room.code).volatile.emit('game:live', clean);
       return;

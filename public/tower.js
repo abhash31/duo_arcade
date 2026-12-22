@@ -5,7 +5,7 @@
   const esc = (s) => window.esc(s);
   const COLOR = ['#ff7eb6', '#4da3ff']; const STAR = '#ffd84d';
   const TICK = 1 / 60;
-  const T = { v: null, ctx: null, L: null, seed: null, me: null, mate: null, input: { left: false, right: false, jump: false } };
+  const T = { v: null, ctx: null, L: null, seed: null, me: null, mate: null, input: { left: false, right: false, jump: false, hold: false } };
   const colorOf = (who) => (who === null || who === undefined ? '#e9e2ff' : COLOR[who]);
 
   function loadStage(v) {
@@ -200,11 +200,12 @@
     const k = KEYS[e.key];
     if (!k || !document.querySelector('.tw') || typing() || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-    if (k === 'jump') { if (!e.repeat) T.input.jump = true; } else { T.input[k] = true; paintPad(); }
+    if (k === 'jump') { if (!e.repeat) { T.input.jump = true; T.input.hold = true; } } else { T.input[k] = true; paintPad(); }
   });
-  document.addEventListener('keyup', (e) => { const k = KEYS[e.key]; if (k && k !== 'jump') { T.input[k] = false; paintPad(); } });
-  window.addEventListener('blur', release);
-  document.addEventListener('visibilitychange', release);
+  document.addEventListener('keyup', (e) => { const k = KEYS[e.key]; if (k === 'jump') T.input.hold = false; else if (k) { T.input[k] = false; paintPad(); } });
+  const letGo = () => { T.input.hold = false; release(); };
+  window.addEventListener('blur', letGo);
+  document.addEventListener('visibilitychange', letGo);
 
   function wire(el, onSkip) {
     // Left and right are one touch area, so a thumb can slide between them.
@@ -217,8 +218,11 @@
     pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) steer(e); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, (e) => { if (e.pointerId === id) { id = null; release(); } });
     const jump = el.querySelector('.tw-jump');
-    jump.addEventListener('pointerdown', (e) => { e.preventDefault(); T.input.jump = true; jump.classList.add('on'); });
-    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) jump.addEventListener(n, () => jump.classList.remove('on'));
+    jump.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); T.input.jump = true; T.input.hold = true; jump.classList.add('on');
+      try { jump.setPointerCapture(e.pointerId); } catch { /* fine */ } // so a thumb that drifts off keeps holding
+    });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) jump.addEventListener(n, () => { T.input.hold = false; jump.classList.remove('on'); });
     el.querySelector('.tw').addEventListener('contextmenu', (e) => e.preventDefault());
     el.querySelector('.tw-skip').addEventListener('click', (e) => { e.currentTarget.blur(); onSkip(); });
     el.querySelector('.tw-again').addEventListener('click', () => document.getElementById('rematchBtn')?.click());
@@ -231,7 +235,7 @@
     skip.textContent = votes[ctx.you] ? '🔀 1/2' : votes[ctx.opp] ? '🔀 1/2 — agree?' : '🔀';
     skip.classList.toggle('on', votes[ctx.opp] && !votes[ctx.you]);
   }
-  // Prison Break uses the same three buttons.
+  // Prison Break and Tied Together use the same three buttons (hold = JUMP is being held down).
   window.BoxControls = { input: T.input, release, wire, paintSkip, html: CONTROLS };
 
   function best(v) {

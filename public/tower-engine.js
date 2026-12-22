@@ -194,7 +194,8 @@
     // Sideways (carried along when standing on a moving partner)
     const want = input.dir * SPEED;
     const dv = ACCEL * dt;
-    p.vx = Math.abs(want - p.vx) <= dv ? want : p.vx + Math.sign(want - p.vx) * dv;
+    if (env.swing) p.vx += input.dir * env.swing * dt; // hanging from a rope: momentum, with a gentle push
+    else p.vx = Math.abs(want - p.vx) <= dv ? want : p.vx + Math.sign(want - p.vx) * dv;
     p.x += p.vx * dt + (p.on === 'partner' ? env.partnerDx || 0 : 0);
     for (const s of walls) {
       if (overlap(p.y + 0.02, p.y + SIZE - 0.02, s.y, s.y + s.h) && overlap(p.x, p.x + SIZE, s.x, s.x + s.w)) {
@@ -235,7 +236,7 @@
     }
 
     for (const s of L.spikes) {
-      if (overlap(p.x + 0.15, p.x + SIZE - 0.15, s.x, s.x + s.w) && p.y < s.y + 0.4 && p.y > s.y - 0.5) p.dead = true;
+      if (overlap(p.x + 0.15, p.x + SIZE - 0.15, s.x, s.x + s.w) && p.y < s.y + 0.4 && p.y > s.y - (s.top ? 0.05 : 0.5)) p.dead = true;
     }
     return p;
   }
@@ -249,7 +250,7 @@
   }
 
   return {
-    W, H, SIZE, FLOORS, PINK, BLUE, PIECES: Object.keys(PIECES), EASY, build, step, moveLifts, newPlayer,
+    W, H, SIZE, GRAV, FLOORS, PINK, BLUE, PIECES: Object.keys(PIECES), EASY, build, step, moveLifts, newPlayer,
     pressing, touchingButton, inDoor, touchingStar, overlap, rng,
   };
 });

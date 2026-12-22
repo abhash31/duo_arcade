@@ -4,7 +4,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -462,6 +462,53 @@ console.log('✓ every game has rules');
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'caught' }));
   assert(s.over && s.winner === 'draw');
   console.log('✓ prison break (random prisons escapable, guards, searchlights, keycards, lockdown)');
+}
+
+// ---------- Tied Together
+{
+  const Td = G('tied');
+  const E = require('../public/tied-engine');
+  const T = require('../public/tower-engine');
+  const { climb } = require('./tied-solver');
+  assert.strictEqual(JSON.stringify(E.mountain(9).get(30)), JSON.stringify(E.mountain(9).get(30)), 'both browsers build the same mountain');
+  assert(E.mountain(3).get(500).ledges.length > 1, 'the mountain just keeps going');
+  // Random sections, climbed by a solver with the real rope physics (more: node test/tied-solver.js 200).
+  for (let i = 0; i < 30; i++) {
+    const m = E.mountain(1 + Math.floor(Math.random() * 2 ** 31)); const tag = `seed ${m.seed} section ${i}`;
+    assert(climb(m, i).ok, `${tag} can be climbed`); assert(!climb(m, i, { solo: true }).ok, `${tag} needs both boxes`);
+    if (i % 6 === 0) assert(!climb(m, i, { locked: true, limit: 250 }).ok, `${tag} can’t be passed without the keys`);
+    const k = m.get(i).keys; assert(k.length === 2 && k[0].who === 0 && k[1].who === 1 && k[0].on !== k[1].on, `${tag} has a key each`);
+  }
+  // The rope: an anchor holds a falling partner, and holding JUMP climbs back up.
+  const L = { solids: [], slabs: [{ x: 2, y: 10, w: 2, who: null, need: null }], gates: [], lifts: [], spikes: [] };
+  const anchor = { x: 3, y: 10, ground: true }; const p = E.newPlayer({ x: 4.5, y: 10 }); p.ground = false;
+  const run = (n, hold) => { for (let i = 0; i < n; i++) E.step(L, p, 0, { dir: 0, jump: false, hold }, 1 / 60, { active: new Set(), lifts: [], partner: anchor, partnerDx: 0 }); };
+  run(300, false);
+  assert(Math.hypot(p.x - 3, p.y - 10) <= E.ROPE + 0.05 && p.y < 6, 'dangles at the end of the rope');
+  let best = p.y; for (let i = 0; i < 240 && !p.ground; i++) { run(1, true); best = Math.max(best, p.y); }
+  assert(best > 10, 'climbs back up to the ledge');
+  const free = E.newPlayer({ x: 6, y: 10 }); free.ground = false;
+  for (let i = 0; i < 90; i++) E.step(L, free, 0, { dir: 0, jump: false, hold: true }, 1 / 60, { active: new Set(), lifts: [], partner: { x: 7, y: free.y + 1, ground: false }, partnerDx: 0 });
+  assert(free.y < 0, 'nobody standing = both fall');
+  assert(T.SIZE === E.SIZE);
+  // Server rules
+  const s = Td.create(0);
+  const go = (idx, a) => Td.act(s, idx, { seed: s.seed, attempt: s.attempt, ...a });
+  const keys = () => { ok(go(0, { type: 'key' })); ok(go(1, { type: 'key' })); };
+  go(0, { type: 'key' }); go(0, { type: 'camp', i: 1 }); go(1, { type: 'camp', i: 1 }); assert.strictEqual(s.camp, 0, 'one key is not enough');
+  ok(go(1, { type: 'key' }));
+  assert(go(0, { type: 'camp', i: 1 }).quiet && s.camp === 0, 'one box at the camp is not enough');
+  const old = { seed: s.seed, attempt: s.attempt };
+  ok(go(1, { type: 'slip' })); assert.strictEqual(s.hearts, 4); assert.deepStrictEqual(s.keys, [false, false], 'a fall puts the keys back'); keys();
+  assert(Td.act(s, 0, { ...old, type: 'slip' }).quiet && s.hearts === 4, 'falling together costs one heart');
+  assert(go(1, { type: 'camp', i: 1 }).quiet && s.camp === 0, 'a fall forgets who had reached the camp');
+  ok(go(0, { type: 'camp', i: 1 })); assert.strictEqual(s.camp, 1); assert.strictEqual(s.hearts, 5);
+  assert(go(0, { type: 'camp', i: 9 }).quiet && s.camp === 1, 'no skipping ahead'); assert.deepStrictEqual(s.keys, [false, false], 'every level has its own keys');
+  const seed = s.seed; ok(go(0, { type: 'skip' })); ok(go(1, { type: 'skip' })); assert(s.seed !== seed && s.camp === 1, 'new mountain, same camp');
+  assert.strictEqual(Td.cleanLive(s, { p: [1, 2, 1], ...old }), null);
+  for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'slip', how: 'thorns' }));
+  assert(s.over && s.winner === 'draw');
+  console.log('✓ tied together (endless random sections climbable, a key each, rope holds and climbs, camps, hearts)');
 }
 
 console.log('\nAll unit tests passed.');
