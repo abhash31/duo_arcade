@@ -1,6 +1,7 @@
 // Starlight Climb: a co-op puzzle platformer. Each browser moves its own box and streams its position;
 // the server owns everything shared: the stage seed, hearts, stars, switches and who is in the doorway.
 const Engine = require('../public/tower-engine');
+const { clean } = require('./live');
 
 const HEARTS = 5;
 const newSeed = () => 1 + Math.floor(Math.random() * 2 ** 31);
@@ -47,11 +48,11 @@ module.exports = {
   },
 
   liveOk(s) { return !s.over; },
-  // Position updates: { p: [x, y, onGround], seed }. Returns a clean copy, or null to drop it.
+  // Position updates: { p: [x, y, flags, vx, vy, dir, rel], n: [clock], seed }. Returns a clean copy, or null to drop it.
   cleanLive(s, data) {
-    const p = data && data.p;
-    if (!Array.isArray(p) || data.seed !== s.seed || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return null;
-    return { p: [p[0], p[1], p[2] ? 1 : 0], seed: s.seed };
+    if (!data || data.seed !== s.seed) return null;
+    const live = clean(data);
+    return live && { ...live, seed: s.seed };
   },
 
   act(s, idx, a = {}) {

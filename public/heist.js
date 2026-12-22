@@ -19,7 +19,7 @@
     const at = v.carrying ? [{ x: L.painting.x + 1.2, y: L.painting.y }, { x: L.painting.x, y: L.painting.y }] : L.starts;
     P.t0 = performance.now() - v.elapsed;
     P.me = M.newPlayer(at[you]);
-    P.mate = { x: at[opp].x, y: at[opp].y, tx: at[opp].x, ty: at[opp].y, ground: true };
+    P.mate = PartnerSync.make({ x: at[opp].x, y: at[opp].y }, P.mate);
     P.held = new Set(); P.sent = new Set(); P.atGoal = false; P.carrying = v.carrying; P.busted = false; P.seen = 0; P.room = null; P.acc = 0; P.cam = null;
     C.input.jump = false;
     if (!newMuseum && v.caught) banner('🚨 ALARM!', `${v.caught.by === you ? 'You' : P.ctx.oppName} ${v.caught.how === 'laser' ? '' : v.caught.by === you ? 'were ' : 'was '}${HOW[v.caught.how]}`);
@@ -39,17 +39,17 @@
   // ---------------------------------------------------------------- One physics tick
   function tick() {
     const { L, me, mate, ctx, v } = P;
-    const k = Math.hypot(mate.tx - mate.x, mate.ty - mate.y) > 3 ? 1 : 0.35;
-    mate.x += (mate.tx - mate.x) * k; mate.y += (mate.ty - mate.y) * k;
     if (P.busted) return;
     const at = { x: mate.tx, y: mate.ty, ground: mate.ground };
     const press = (p, who) => L.plates.filter((q) => M.pressing(p, who, q)).map((q) => q.id);
     const mine = press(me, ctx.you); const theirs = press(at, ctx.opp);
     P.held = new Set([...mine, ...theirs]);
+    PartnerSync.advance(mate, L, ctx.opp, { active: new Set([...v.open, ...P.held]), lifts: [] }, me);
     for (const y of L.pairs) if (!v.open.includes(y.door) && ((mine.includes(y.a) && theirs.includes(y.b)) || (mine.includes(y.b) && theirs.includes(y.a)))) once(`${y.door}${v.carrying}`, { type: 'door', id: y.door });
 
     const dir = (C.input.right ? 1 : 0) - (C.input.left ? 1 : 0);
-    E.step(L, me, ctx.you, { dir, jump: C.input.jump }, TICK, { active: new Set([...v.open, ...P.held]), carrying: v.carrying, partner: at });
+    P.dir = dir;
+    E.step(L, me, ctx.you, { dir, jump: C.input.jump }, TICK, { active: new Set([...v.open, ...P.held]), carrying: v.carrying, partner: mate });
     C.input.jump = false;
     const how = E.spotted(L, me, clock(), P.held);
     P.seen = how ? P.seen + TICK : Math.max(0, P.seen - TICK); // a blink of light is forgiven
@@ -72,15 +72,8 @@
     }
   }
 
-  let lastSend = 0; let lastMsg = '';
-  function sendPos(now) {
-    if (now - lastSend < 45) return;
-    const p = [Math.round(P.me.x * 1000) / 1000, Math.round(P.me.y * 1000) / 1000, P.me.ground ? 1 : 0];
-    const msg = p.join() + P.run;
-    if (msg === lastMsg && now - lastSend < 400) return;
-    lastMsg = msg; lastSend = now;
-    P.ctx.live({ p, seed: P.v.seed, attempt: P.v.attempt });
-  }
+  const share = PartnerSync.sender();
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt }, !!P.busted);
 
   // ---------------------------------------------------------------- Drawing
   function draw(canvas, now) {
@@ -170,7 +163,7 @@
       box(p.x + 0.02, p.y + 0.38, SIZE - 0.04, 0.24, '#1c1426'); // mask
       box(p.x + 0.2 + dir * 0.08, p.y + 0.43, 0.12, 0.13, '#fff'); box(p.x + 0.5 + dir * 0.08, p.y + 0.43, 0.12, 0.13, '#fff');
     };
-    thief(mate, ctx.opp, Math.sign(Math.round((mate.tx - mate.x) * 20)));
+    thief(mate, ctx.opp, Math.sign(mate.dir));
     thief(me, ctx.you, Math.sign(Math.round(me.vx)));
     if (v.carrying) {
       const mx = (me.x + mate.x) / 2 + SIZE / 2; const my = (me.y + mate.y) / 2 + SIZE + 0.08; const pull = Math.max(0, Math.abs(me.x - mate.x) - E.REACH + 0.5);
@@ -193,7 +186,7 @@
     if (P.v && !P.v.over) {
       P.acc += dt;
       while (P.acc >= TICK) { P.acc -= TICK; tick(); }
-      if (!P.busted) sendPos(now);
+      if (!P.busted) sendPos();
     }
     if (P.L) draw(canvas, now);
     requestAnimationFrame(frame);
@@ -208,7 +201,7 @@
   window.GAME_UI.heist = {
     live(data) {
       if (!P.mate || !data || !Array.isArray(data.p) || `${data.seed}:${data.attempt}` !== P.run) return;
-      [P.mate.tx, P.mate.ty] = data.p; P.mate.ground = !!data.p[2];
+      PartnerSync.receive(P.mate, data, performance.now());
     },
     render(el, v, ctx) {
       P.v = v; P.ctx = ctx;

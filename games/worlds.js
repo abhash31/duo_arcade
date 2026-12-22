@@ -1,6 +1,7 @@
 // Two Worlds: a co-op platformer where each player lives in their own version of the same tower.
 // Each browser moves its own box; the server owns the level seed, hearts, what has been opened and the codes.
 const Engine = require('../public/worlds-engine');
+const { clean } = require('./live');
 
 const HEARTS = 5;
 
@@ -49,11 +50,11 @@ module.exports = {
   },
 
   liveOk(s) { return !s.over; },
-  // Position updates: { p: [x, y, onGround], seed }. Returns a clean copy, or null to drop it.
+  // Position updates: { p: [x, y, flags, vx, vy, dir, rel], n: [clock], seed }. Returns a clean copy, or null to drop it.
   cleanLive(s, data) {
-    const p = data && data.p;
-    if (!Array.isArray(p) || data.seed !== s.seed || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return null;
-    return { p: [p[0], p[1], p[2] ? 1 : 0], seed: s.seed };
+    if (!data || data.seed !== s.seed) return null;
+    const live = clean(data);
+    return live && { ...live, seed: s.seed };
   },
 
   act(s, idx, a = {}) {

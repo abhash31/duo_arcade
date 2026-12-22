@@ -204,7 +204,7 @@ async function act(s, action) {
   assert.strictEqual(seed, b.latest.view.seed, 'same stage for both');
   liveGot = null;
   a.emit('game:live', { p: [3, 1, 1], seed }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p, [3, 1, 1], 'position relayed');
+  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [3, 1, 1], 'position relayed');
   await act(a, { type: 'door', on: true, seed }); await act(b, { type: 'door', on: true, seed });
   assert.strictEqual(b.latest.view.stage, 2); assert.notStrictEqual(b.latest.view.seed, seed);
   assert.deepStrictEqual(b.latest.scores, [0, 0], 'co-op: no points against each other');
@@ -217,7 +217,7 @@ async function act(s, action) {
   const run = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
   liveGot = null;
   a.emit('game:live', { p: [2, 1, 1], ...run }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p, [2, 1, 1], 'position relayed');
+  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [2, 1, 1], 'position relayed');
   await act(b, { type: 'caught', how: 'guard', ...run });
   assert.strictEqual(a.latest.view.chances, 4); assert.strictEqual(a.latest.view.attempt, run.attempt + 1);
   console.log('✓ prison break (live positions, lockdown)');
@@ -229,7 +229,7 @@ async function act(s, action) {
   const rope = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
   liveGot = null;
   a.emit('game:live', { p: [5, 1, 1], ...rope }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p, [5, 1, 1], 'position relayed');
+  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [5, 1, 1], 'position relayed');
   await act(a, { type: 'key', ...rope }); assert.deepStrictEqual(b.latest.view.keys, [a.latest.you === 0, a.latest.you === 1]); await act(b, { type: 'key', ...rope });
   await act(a, { type: 'camp', i: 1, ...rope }); assert.strictEqual(b.latest.view.camp, 0);
   await act(b, { type: 'camp', i: 1, ...rope }); assert.strictEqual(a.latest.view.camp, 1);
@@ -242,7 +242,7 @@ async function act(s, action) {
   const trip = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
   liveGot = null;
   a.emit('game:live', { p: [2, 6, 1], ...trip }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p, [2, 6, 1], 'position relayed');
+  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [2, 6, 1], 'position relayed');
   await act(a.latest.you === 0 ? a : b, { type: 'pass', n: 0, ...trip });
   assert.strictEqual(a.latest.view.lamp, 1); assert.strictEqual(b.latest.view.lamp, 1);
   console.log('✓ lights out (live positions, lantern hand-over)');
@@ -254,7 +254,7 @@ async function act(s, action) {
   const dive = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
   liveGot = null;
   a.emit('game:live', { p: [2, 1, 1], ...dive }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p, [2, 1, 1], 'position relayed');
+  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [2, 1, 1], 'position relayed');
   await act(b, { type: 'drown', ...dive });
   assert.strictEqual(a.latest.view.hearts, 4); assert(a.latest.view.elapsed < 200, 'water starts over');
   console.log('✓ flood escape (live positions, water reset)');
@@ -266,7 +266,7 @@ async function act(s, action) {
   const we = require('../public/worlds-engine'); const place = a.latest.view; const map = we.build(place.seed, place.level);
   liveGot = null;
   a.emit('game:live', { p: [2, 1, 1], seed: place.seed }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p, [2, 1, 1], 'ghost relayed');
+  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [2, 1, 1], 'ghost relayed');
   const [w0, w1] = map.worlds; const press = w0.buttons[0] ? [0, w0.buttons[0].id] : w1.buttons[0] ? [1, w1.buttons[0].id] : null;
   if (press) { await act(a.latest.you === press[0] ? a : b, { type: 'button', id: press[1], seed: place.seed }); assert(a.latest.view.latched.includes(press[1]) && b.latest.view.latched.includes(press[1])); }
   console.log('✓ two worlds (ghosts, buttons reach the other world)');
@@ -278,7 +278,7 @@ async function act(s, action) {
   const job = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
   liveGot = null;
   a.emit('game:live', { p: [3, 6, 1], ...job }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p, [3, 6, 1], 'position relayed');
+  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [3, 6, 1], 'position relayed');
   await act(a, { type: 'at', on: true, carrying: false, ...job }); assert(!b.latest.view.carrying);
   await act(b, { type: 'at', on: true, carrying: false, ...job }); assert(a.latest.view.carrying && b.latest.view.carrying);
   console.log('✓ museum heist (live positions, lifting together)');

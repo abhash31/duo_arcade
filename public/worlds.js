@@ -18,7 +18,7 @@
     const { you, opp } = P.ctx; const s = P.L.starts[opp];
     P.mine = P.L.worlds[you]; P.theirs = P.L.worlds[opp];
     P.me = M.newPlayer(P.L.starts[you]);
-    P.mate = { x: s.x, y: s.y, tx: s.x, ty: s.y };
+    P.mate = PartnerSync.make({ x: s.x, y: s.y }, P.mate);
     P.sent = new Set(); P.floor = -1; P.best = 0; P.atExit = false; P.boom = null; P.bumpOff = false; P.hit = null; P.acc = 0; P.cam = 0; P.active = new Set();
     P.codes = JSON.stringify(v.codes); C.input.jump = false;
     banner(`Level ${v.level}`, you ? 'You’re in the 🌙 moon world' : 'You’re in the ☀️ sun world');
@@ -34,15 +34,15 @@
   // ---------------------------------------------------------------- One physics tick
   function tick() {
     const { L, mine, me, mate, v } = P;
-    const k = Math.hypot(mate.tx - mate.x, mate.ty - mate.y) > 3 ? 1 : 0.35;
-    mate.x += (mate.tx - mate.x) * k; mate.y += (mate.ty - mate.y) * k;
     P.active = new Set(v.latched);
+    PartnerSync.advance(mate, P.theirs, P.ctx.opp, { active: P.active, lifts: [] }, me);
     if (P.boom) { // fell on spikes: short pause, then back to the start of this floor
       P.boom.t -= TICK;
       if (P.boom.t <= 0) { P.boom = null; P.me = M.newPlayer(P.best ? L.entries[P.best] : L.starts[P.ctx.you]); }
       return;
     }
     const dir = (C.input.right ? 1 : 0) - (C.input.left ? 1 : 0);
+    P.dir = dir;
     // No partner here: you can't touch each other across worlds.
     M.step(mine, me, P.ctx.you, { dir, jump: C.input.jump }, TICK, { active: P.active, lifts: [], partner: null, partnerDx: 0 });
     C.input.jump = false;
@@ -69,15 +69,8 @@
     if (out !== P.atExit) { P.atExit = out; send({ type: 'exit', on: out }); }
   }
 
-  let lastSend = 0; let lastMsg = '';
-  function sendPos(now) {
-    if (now - lastSend < 45) return;
-    const p = [Math.round(P.me.x * 1000) / 1000, Math.round(P.me.y * 1000) / 1000, P.me.ground ? 1 : 0];
-    const msg = p.join() + P.seed;
-    if (msg === lastMsg && now - lastSend < 400) return;
-    lastMsg = msg; lastSend = now;
-    P.ctx.live({ p, seed: P.seed });
-  }
+  const share = PartnerSync.sender();
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.seed }, !!P.boom);
 
   // ---------------------------------------------------------------- Drawing
   function draw(canvas, now) {
@@ -155,7 +148,7 @@
       g.strokeStyle = who === ctx.you ? '#fff' : '#ffffff88'; g.lineWidth = u * 0.06; g.stroke();
       box(p.x + 0.2 + dir * 0.08, p.y + 0.42, 0.1, 0.16, '#1c1426'); box(p.x + 0.5 + dir * 0.08, p.y + 0.42, 0.1, 0.16, '#1c1426');
     };
-    g.globalAlpha = 0.32 + 0.06 * Math.sin(t * 3); person(mate, ctx.opp, Math.sign(Math.round((mate.tx - mate.x) * 20))); g.globalAlpha = 1; // a ghost from the other world
+    g.globalAlpha = 0.32 + 0.06 * Math.sin(t * 3); person(mate, ctx.opp, Math.sign(mate.dir)); g.globalAlpha = 1; // a ghost from the other world
     if (P.boom) {
       g.globalAlpha = Math.max(0, P.boom.t / 0.6);
       for (let i = 0; i < 8; i++) { const q = (0.6 - P.boom.t) * 3; box(P.boom.x + 0.3 + Math.cos(i * 0.785) * q, P.boom.y + 0.3 + Math.sin(i * 0.785) * q, 0.2, 0.2, COLOR[ctx.you]); }
@@ -173,7 +166,7 @@
     if (P.v && !P.v.over) {
       P.acc += dt;
       while (P.acc >= TICK) { P.acc -= TICK; tick(); }
-      sendPos(now);
+      sendPos();
     }
     if (P.L) draw(canvas, now);
     requestAnimationFrame(frame);
@@ -188,7 +181,7 @@
   window.GAME_UI.worlds = {
     live(data) {
       if (!P.mate || !data || !Array.isArray(data.p) || data.seed !== P.seed) return;
-      [P.mate.tx, P.mate.ty] = data.p;
+      PartnerSync.receive(P.mate, data, performance.now());
     },
     render(el, v, ctx) {
       P.v = v; P.ctx = ctx;

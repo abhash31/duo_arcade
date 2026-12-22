@@ -128,15 +128,16 @@
   function step(L, p, who, input, dt, env) {
     const q = env.partner;
     if (p.dead) return p;
+    const firm = q.ground && !q.riding; // someone standing on your own head can't hold you up
     let dx = p.x - q.x; let dy = p.y - q.y; let d = Math.hypot(dx, dy) || 0.001;
     p.rest = Math.max(0, (p.rest || 0) - dt);
-    p.climbing = !!input.hold && !p.ground && q.ground && dy < -0.3 && p.vy < 3 && !p.rest;
+    p.climbing = !!input.hold && !p.ground && firm && dy < -0.3 && p.vy < 3 && !p.rest;
     if (p.climbing) {
       p.len = Math.min(p.len ?? ROPE, d, ROPE) - CLIMB * dt;
       if (p.len <= GRAB) { p.len = ROPE; p.vy = VAULT; p.rest = 0.5; p.climbing = false; } // hop up beside (or onto) your partner
     } else p.len = ROPE;
 
-    const taut = !p.ground && q.ground && !p.rest && d >= p.len - 0.02;
+    const taut = !p.ground && firm && !p.rest && d >= p.len - 0.02;
     if (taut) { // cancel the part of the movement that would stretch the rope
       const nx = dx / d; const ny = dy / d;
       const out = p.vx * nx + (p.vy - T.GRAV * dt) * ny;
@@ -150,7 +151,7 @@
     if (now > p.len && !p.dead) {
       if (p.ground) { if (now > d && !p.on) { p.x = x0; p.vx = 0; } } // the rope is tight: can't walk any further
       else if (!p.rest || now > ROPE) {
-        const pull = q.ground ? now - p.len : (now - p.len) * 0.5; // both falling: share it
+        const pull = firm ? now - p.len : (now - p.len) * 0.5; // both falling: share it
         p.x = Math.max(1, Math.min(W - 1 - SIZE, p.x - (dx / now) * pull));
         p.y -= (dy / now) * pull;
       }

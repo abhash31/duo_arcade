@@ -22,7 +22,7 @@
     useCamp(v.camp);
     const at = E.campStarts(P.map, v.camp); const s = at[P.ctx.opp];
     P.me = E.newPlayer(at[P.ctx.you]);
-    P.mate = { x: s.x, y: s.y, tx: s.x, ty: s.y, ground: true };
+    P.mate = PartnerSync.make({ x: s.x, y: s.y }, P.mate);
     P.sent = new Set(); P.gone = false; P.acc = 0; P.tip = null;
     P.mist = mistY();
     if (newMap) P.cam = null;
@@ -43,13 +43,13 @@
   // ---------------------------------------------------------------- One physics tick
   function tick() {
     const { L, me, mate, ctx, v } = P;
-    const mx = mate.x; const k = Math.hypot(mate.tx - mate.x, mate.ty - mate.y) > 4 ? 1 : 0.35;
-    mate.x += (mate.tx - mate.x) * k; mate.y += (mate.ty - mate.y) * k;
     P.mist += (mistY() - P.mist) * 0.02;
+    PartnerSync.advance(mate, L, ctx.opp, { active: E.openCamps(P.camp, v.keys), lifts: [] }, me);
     if (P.gone) return; // waiting for the server to put us back at the camp
 
     const dir = (C.input.right ? 1 : 0) - (C.input.left ? 1 : 0);
-    E.step(L, me, ctx.you, { dir, jump: C.input.jump, hold: C.input.hold }, TICK, { active: E.openCamps(P.camp, v.keys), lifts: [], partner: mate, partnerDx: mate.x - mx });
+    P.dir = dir;
+    E.step(L, me, ctx.you, { dir, jump: C.input.jump, hold: C.input.hold }, TICK, { active: E.openCamps(P.camp, v.keys), lifts: [], partner: mate, partnerDx: mate.dx });
     C.input.jump = false;
     if (me.dead || me.y < P.mist - SIZE) {
       P.gone = true;
@@ -65,15 +65,8 @@
     if (!v.keys[ctx.you] && E.touchingKey(me, P.map.get(P.camp).keys[ctx.you])) once(`key${P.camp}`, { type: 'key' });
   }
 
-  let lastSend = 0; let lastMsg = '';
-  function sendPos(now) {
-    if (now - lastSend < 45) return;
-    const p = [Math.round(P.me.x * 1000) / 1000, Math.round(P.me.y * 1000) / 1000, P.me.ground ? 1 : 0];
-    const msg = p.join() + P.run;
-    if (msg === lastMsg && now - lastSend < 400) return;
-    lastMsg = msg; lastSend = now;
-    P.ctx.live({ p, seed: P.v.seed, attempt: P.v.attempt });
-  }
+  const share = PartnerSync.sender();
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt }, !!P.gone);
 
   // ---------------------------------------------------------------- Drawing
   const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
@@ -161,7 +154,7 @@
       box(p.x + 0.2 + look * 0.08, p.y + 0.44, 0.1, ground ? 0.16 : 0.22, '#1c1426'); box(p.x + 0.5 + look * 0.08, p.y + 0.44, 0.1, ground ? 0.16 : 0.22, '#1c1426');
     };
     [[mate, ctx.opp], [me, ctx.you]].forEach(([p, who]) => { if (v.keys[who]) key(p.x + (p.x > W / 2 ? -0.35 : SIZE + 0.35), p.y + 0.4, COLOR[who]); });
-    climber(mate, ctx.opp, Math.sign(Math.round((mate.tx - mate.x) * 20)), mate.ground);
+    climber(mate, ctx.opp, Math.sign(mate.dir), mate.ground);
     climber(me, ctx.you, Math.sign(Math.round(me.vx)), me.ground);
     const hanging = !me.ground && me.taut && mate.ground;
     if (hanging && !C.input.hold) text('hold JUMP to climb', me.x + SIZE / 2, me.y - 0.4, 0.42, '#fff');
@@ -185,7 +178,7 @@
     if (P.v && !P.v.over) {
       P.acc += dt;
       while (P.acc >= TICK) { P.acc -= TICK; tick(); }
-      if (!P.gone) sendPos(now);
+      if (!P.gone) sendPos();
     }
     if (P.L) draw(canvas, now);
     requestAnimationFrame(frame);
@@ -200,7 +193,7 @@
   window.GAME_UI.tied = {
     live(data) {
       if (!P.mate || !data || !Array.isArray(data.p) || `${data.seed}:${data.attempt}` !== P.run) return;
-      [P.mate.tx, P.mate.ty] = data.p; P.mate.ground = !!data.p[2];
+      PartnerSync.receive(P.mate, data, performance.now());
     },
     render(el, v, ctx) {
       P.v = v; P.ctx = ctx;

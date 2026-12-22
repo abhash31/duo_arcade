@@ -14,7 +14,7 @@
     const { you, opp } = T.ctx;
     T.me = E.newPlayer(T.L.starts[you]);
     const s = T.L.starts[opp];
-    T.mate = { x: s.x, y: s.y, tx: s.x, ty: s.y, ground: true };
+    T.mate = PartnerSync.make({ x: s.x, y: s.y }, T.mate);
     T.lifts = T.L.lifts.map((l) => l.y0);
     T.floor = 0; T.tipFloor = -1; T.inDoor = false; T.sent = new Set(); T.boom = null; T.acc = 0; T.active = new Set(); T.input.jump = false;
     banner(`Stage ${v.stage}`);
@@ -30,14 +30,13 @@
   function tick() {
     const { L, me, mate, ctx, v } = T;
     // Smooth the partner towards their last reported position.
-    const mx = mate.x; const k = Math.hypot(mate.tx - mate.x, mate.ty - mate.y) > 3 ? 1 : 0.35;
-    mate.x += (mate.tx - mate.x) * k; mate.y += (mate.ty - mate.y) * k;
 
     const active = new Set(v.latched);
     const mateAt = { x: mate.tx, y: mate.ty, ground: mate.ground };
     for (const p of L.plates) if (E.pressing(me, ctx.you, p) || E.pressing(mateAt, ctx.opp, p)) active.add(p.id);
     T.active = active;
     T.lifts = E.moveLifts(L, T.lifts, active, TICK);
+    PartnerSync.advance(mate, L, ctx.opp, { active, lifts: T.lifts }, me);
 
     if (T.boom) { // just hit spikes: short pause, then back to the start of the stage
       T.boom.t -= TICK;
@@ -45,7 +44,8 @@
       return;
     }
     const dir = (T.input.right ? 1 : 0) - (T.input.left ? 1 : 0);
-    E.step(L, me, ctx.you, { dir, jump: T.input.jump }, TICK, { active, lifts: T.lifts, partner: mate, partnerDx: mate.x - mx });
+    T.dir = dir;
+    E.step(L, me, ctx.you, { dir, jump: T.input.jump }, TICK, { active, lifts: T.lifts, partner: mate, partnerDx: mate.dx });
     T.input.jump = false;
     if (me.dead) {
       T.boom = { t: 0.6, x: me.x, y: me.y };
@@ -69,16 +69,8 @@
     if (at !== T.inDoor) { T.inDoor = at; ctx.act({ type: 'door', on: at, seed: T.seed }); }
   }
 
-  let lastSend = 0; let lastMsg = '';
-  function sendPos(now) {
-    if (now - lastSend < 45) return;
-    const m = T.me;
-    const p = [Math.round(m.x * 1000) / 1000, Math.round(m.y * 1000) / 1000, m.ground ? 1 : 0];
-    const msg = p.join();
-    if (msg === lastMsg && now - lastSend < 400) return; // standing still: just a slow heartbeat
-    lastMsg = msg; lastSend = now;
-    T.ctx.live({ p, seed: T.seed });
-  }
+  const share = PartnerSync.sender();
+  const sendPos = () => share(T.me, T.dir || 0, T.mate, T.ctx.live, { seed: T.seed }, !!T.boom);
 
   // ---------------------------------------------------------------- Drawing
   function draw(canvas, now) {
@@ -162,7 +154,7 @@
       const look = blink * 0.08;
       box(p.x + 0.2 + look, p.y + 0.42, 0.1, 0.16, '#1c1426'); box(p.x + 0.5 + look, p.y + 0.42, 0.1, 0.16, '#1c1426');
     };
-    boxy(mate, ctx.opp, Math.sign(Math.round((mate.tx - mate.x) * 20)));
+    boxy(mate, ctx.opp, Math.sign(mate.dir));
     if (T.boom) {
       g.globalAlpha = Math.max(0, T.boom.t / 0.6);
       for (let i = 0; i < 8; i++) { const q = (0.6 - T.boom.t) * 3; box(T.boom.x + 0.3 + Math.cos(i * 0.785) * q, T.boom.y + 0.3 + Math.sin(i * 0.785) * q, 0.2, 0.2, COLOR[ctx.you]); }
@@ -182,7 +174,7 @@
     if (T.v && !T.v.over) {
       T.acc += dt;
       while (T.acc >= TICK) { T.acc -= TICK; tick(); }
-      sendPos(now);
+      sendPos();
     }
     if (T.L) draw(canvas, now);
     requestAnimationFrame(frame);
@@ -247,7 +239,7 @@
   window.GAME_UI.tower = {
     live(data) {
       if (!T.mate || !data || data.seed !== T.seed || !Array.isArray(data.p)) return;
-      [T.mate.tx, T.mate.ty] = data.p; T.mate.ground = !!data.p[2];
+      PartnerSync.receive(T.mate, data, performance.now());
     },
     render(el, v, ctx) {
       T.v = v; T.ctx = ctx;

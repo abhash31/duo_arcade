@@ -78,7 +78,7 @@
   // ---------- Socket ----------
   function connect() {
     if (socket) socket.disconnect();
-    socket = io({ auth: { clientId: store.id, code: store.code } });
+    socket = io({ transports: ['websocket', 'polling'], tryAllTransports: true, auth: { clientId: store.id, code: store.code } });
 
     socket.on('connect', () => { $('conn').hidden = true; });
     socket.on('disconnect', () => { $('conn').hidden = false; });

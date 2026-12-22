@@ -419,7 +419,8 @@ console.log('✓ every game has rules');
   const seed2 = s.seed;
   ok(go(0, { type: 'skip' })); assert.strictEqual(s.seed, seed2); ok(go(1, { type: 'skip' })); assert.notStrictEqual(s.seed, seed2, 'both agree = new stage');
   assert.strictEqual(Tw.cleanLive(s, { p: [1, NaN, 1], seed: s.seed }), null);
-  assert.deepStrictEqual(Tw.cleanLive(s, { p: [1, 2, true], seed: s.seed, junk: 1 }), { p: [1, 2, 1], seed: s.seed });
+  assert.deepStrictEqual(Tw.cleanLive(s, { p: [1, 2, 1], seed: s.seed, junk: 1 }), { p: [1, 2, 1, 0, 0, 0, 0], seed: s.seed });
+  assert.deepStrictEqual(Tw.cleanLive(s, { p: [1, 2, 99, 1e9, 'x', -7, 0.4], n: [5, null, 2], seed: s.seed }), { p: [1, 2, 7, 20, 0, -1, 0.4], n: [5, 0, 2], seed: s.seed }, 'odd values are tamed');
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'die' }));
   assert(s.over && s.winner === 'draw', 'team game: no single winner');
   console.log('✓ starlight climb (random stages solvable, shared hearts, stars, door, skip vote)');
@@ -702,6 +703,34 @@ console.log('✓ every game has rules');
     assert.strictEqual(!!G(id).coop, !!G(id).noResign, `${id}: nobody can give up in a co-op game`);
   }
   console.log(`✓ lobby (${listed('coop').length} co-op and ${listed('versus').length} versus games)`);
+}
+
+{ // Standing on each other over a slow connection (see two-phones.js)
+  const { play } = require('./two-phones'); const T = require('../public/tower-engine');
+  const starts = [{ x: 10, y: 1 }, { x: 10.1, y: 1.8 }]; const TOP = 1 + 14 * 14 / 80; // as high as one jump goes
+  for (const delay of [20, 60, 120, 250]) for (let seed = 1; seed <= 15; seed++) {
+    const g = play({ starts, delay, seed, ticks: 400, input: (i, n) => ({ jump: i === 0 && n % 45 === 30 && n < 300 }) });
+    const end = g.track.at(-1);
+    assert(g.track.every((t) => t[0].y <= TOP && t[1].y <= TOP + 0.8 + 0.01), 'a stacked jump is never higher than one jump');
+    assert(g.track.every((t) => !(t[0].on === 'partner' && t[1].on === 'partner')), 'you never both stand on each other');
+    assert.strictEqual(g.phones[1].jumps, 0, 'the one on top does not jump by themselves');
+    assert(g.phones.every((p) => p.step < 0.6 && p.mateStep < 0.6), 'nobody teleports');
+    assert.strictEqual(end[1].on, 'partner', 'still on their head afterwards');
+    assert(Math.hypot(end[0].x - end[1].seenX, end[0].y - end[1].seenY) < 0.1 && Math.hypot(end[1].x - end[0].seenX, end[1].y - end[0].seenY) < 0.1, 'both screens agree');
+    const up = play({ starts, delay, seed, ticks: 120, input: (i, n) => ({ jump: i === 1 && n === 60 }) });
+    assert(up.phones[1].jumps === 1 && Math.max(...up.track.map((t) => t[1].y)) > 1 + 3, 'jumping off a partner still clears 3 tiles');
+  }
+  for (let seed = 1; seed <= 25; seed++) { // mashing buttons in real stages
+    const L = T.build(seed, 1 + (seed % 5)); L.spikes = []; const r = T.rng(seed * 7); const dir = [0, 0]; const at = L.starts[0];
+    const g = play({ L, starts: [at, { x: at.x, y: 1.8 }], delay: 30 + (seed % 4) * 60, seed, ticks: 1200, input: (i, n) => { if (n % 20 === 0) dir[i] = [-1, 0, 0, 1][Math.floor(r() * 4)]; return { dir: dir[i], jump: r() < 0.04 }; } });
+    assert(g.phones.every((p) => p.step < 0.6), 'nobody teleports');
+    for (const t of g.track) for (const p of t) assert(!L.solids.some((w) => p.x + 0.75 > w.x && p.x + 0.05 < w.x + w.w && p.y + 0.75 > w.y && p.y + 0.05 < w.y + w.h), 'nobody is pushed into a wall');
+  }
+  // Holding JUMP with your partner on your head: no climbing the rope up to them
+  const E = require('../public/tied-engine'); const L = E.slice(E.mountain(5), 0, 1); const p = E.newPlayer({ x: 6, y: 1 }); let hops = 0;
+  for (let i = 0; i < 90; i++) { const vy = p.vy; E.step(L, p, 0, { dir: 0, jump: i === 5, hold: true }, 1 / 60, { active: new Set(), lifts: [], partner: { x: p.x, y: p.y + 0.8, ground: true, riding: true }, partnerDx: 0 }); if (p.vy > vy + 5) hops++; }
+  assert(hops <= 2, 'one jump and one landing');
+  console.log('✓ standing on each other over a slow connection');
 }
 
 console.log('\nAll unit tests passed.');

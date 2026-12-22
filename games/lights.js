@@ -1,6 +1,7 @@
 // Lights Out: a co-op cave crossing with one lantern. Each browser moves its own box;
 // the server owns the cave's seed, hearts, switches, who carries the lantern and who is at the exit.
 const Engine = require('../public/lights-engine');
+const { clean } = require('./live');
 
 const HEARTS = 5;
 
@@ -51,11 +52,11 @@ module.exports = {
   },
 
   liveOk(s) { return !s.over; },
-  // Position updates: { p: [x, y, onGround], seed, attempt }. Returns a clean copy, or null to drop it.
+  // Position updates: { p: [x, y, flags, vx, vy, dir, rel], n: [clock], seed, attempt }. Returns a clean copy, or null to drop it.
   cleanLive(s, data) {
-    const p = data && data.p;
-    if (!Array.isArray(p) || data.seed !== s.seed || data.attempt !== s.attempt || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return null;
-    return { p: [p[0], p[1], p[2] ? 1 : 0], seed: s.seed, attempt: s.attempt };
+    if (!data || data.seed !== s.seed || data.attempt !== s.attempt) return null;
+    const live = clean(data);
+    return live && { ...live, seed: s.seed, attempt: s.attempt };
   },
 
   act(s, idx, a = {}) {

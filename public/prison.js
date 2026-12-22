@@ -20,7 +20,7 @@
     const { you, opp } = P.ctx; const s = P.L.starts[opp];
     P.t0 = performance.now() - v.elapsed;
     P.me = M.newPlayer(P.L.starts[you]);
-    P.mate = { x: s.x, y: s.y, tx: s.x, ty: s.y, ground: true };
+    P.mate = PartnerSync.make({ x: s.x, y: s.y }, P.mate);
     P.lifts = P.L.lifts.map((l) => l.y0);
     P.guards = E.newGuards(P.L, clock());
     P.planks = {}; P.sent = new Set(); P.active = new Set(); P.floor = 0; P.atExit = false; P.busted = false; P.seen = 0; P.acc = 0; P.cam = 0;
@@ -50,8 +50,6 @@
   // ---------------------------------------------------------------- One physics tick
   function tick() {
     const { L, me, mate, ctx, v } = P; const t = clock();
-    const mx = mate.x; const k = Math.hypot(mate.tx - mate.x, mate.ty - mate.y) > 3 ? 1 : 0.35;
-    mate.x += (mate.tx - mate.x) * k; mate.y += (mate.ty - mate.y) * k;
 
     const active = new Set(v.latched);
     const at = { x: mate.tx, y: mate.ty, ground: mate.ground };
@@ -64,11 +62,13 @@
     P.active = active;
     for (const y of L.syncs) if (active.has(y.a) && active.has(y.b) && !v.latched.includes(y.id)) once(y.id, { type: 'latch', id: y.id });
     P.lifts = M.moveLifts(L, P.lifts, active, TICK);
+    PartnerSync.advance(mate, L, ctx.opp, { active, lifts: P.lifts }, me);
     E.moveGuards(L, P.guards, active, t, TICK);
     if (P.busted) return;
 
     const dir = (C.input.right ? 1 : 0) - (C.input.left ? 1 : 0);
-    M.step(L, me, ctx.you, { dir, jump: C.input.jump }, TICK, { active, lifts: P.lifts, partner: mate, partnerDx: mate.x - mx });
+    P.dir = dir;
+    M.step(L, me, ctx.you, { dir, jump: C.input.jump }, TICK, { active, lifts: P.lifts, partner: mate, partnerDx: mate.dx });
     C.input.jump = false;
     if (me.dead) return caught('floor');
     if (L.lasers.some((z) => E.laserHits(z, ctx.you, me))) return caught('laser');
@@ -88,15 +88,8 @@
     if (out !== P.atExit) { P.atExit = out; send({ type: 'exit', on: out }); }
   }
 
-  let lastSend = 0; let lastMsg = '';
-  function sendPos(now) {
-    if (now - lastSend < 45) return;
-    const p = [Math.round(P.me.x * 1000) / 1000, Math.round(P.me.y * 1000) / 1000, P.me.ground ? 1 : 0];
-    const msg = p.join() + P.run;
-    if (msg === lastMsg && now - lastSend < 400) return;
-    lastMsg = msg; lastSend = now;
-    P.ctx.live({ p, seed: P.v.seed, attempt: P.v.attempt });
-  }
+  const share = PartnerSync.sender();
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt }, !!P.busted);
 
   // ---------------------------------------------------------------- Drawing
   function draw(canvas) {
@@ -207,7 +200,7 @@
       box(p.x + 0.2 + look * 0.08, p.y + 0.46, 0.1, 0.16, '#1c1426'); box(p.x + 0.5 + look * 0.08, p.y + 0.46, 0.1, 0.16, '#1c1426');
       if (v.cards[who]) box(p.x + 0.3, p.y + 0.84, 0.2, 0.13, '#fff');
     };
-    inmate(mate, ctx.opp, Math.sign(Math.round((mate.tx - mate.x) * 20)));
+    inmate(mate, ctx.opp, Math.sign(mate.dir));
     inmate(me, ctx.you, Math.sign(me.vx));
     text(P.seen > 0 || P.busted ? '❗' : '▼', me.x + SIZE / 2, me.y + 1.2 + 0.06 * Math.sin(t * 5), P.seen > 0 || P.busted ? 0.6 : 0.28, '#fff');
     // Where's my partner? Arrow at the edge when they're off the screen.
@@ -224,7 +217,7 @@
     if (P.v && !P.v.over) {
       P.acc += dt;
       while (P.acc >= TICK) { P.acc -= TICK; tick(); }
-      if (!P.busted) sendPos(now);
+      if (!P.busted) sendPos();
     }
     if (P.L) draw(canvas);
     requestAnimationFrame(frame);
@@ -239,7 +232,7 @@
   window.GAME_UI.prison = {
     live(data) {
       if (!P.mate || !data || !Array.isArray(data.p) || `${data.seed}:${data.attempt}` !== P.run) return;
-      [P.mate.tx, P.mate.ty] = data.p; P.mate.ground = !!data.p[2];
+      PartnerSync.receive(P.mate, data, performance.now());
     },
     render(el, v, ctx) {
       P.v = v; P.ctx = ctx;

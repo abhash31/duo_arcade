@@ -18,7 +18,7 @@
     const { you, opp } = P.ctx; const s = P.L.starts[opp];
     P.t0 = performance.now() - v.elapsed;
     P.me = M.newPlayer(P.L.starts[you]);
-    P.mate = { x: s.x, y: s.y, tx: s.x, ty: s.y, ground: true };
+    P.mate = PartnerSync.make({ x: s.x, y: s.y }, P.mate);
     P.lifts = P.L.lifts.map((l) => l.y0);
     P.water = E.START; P.air = BREATH; P.sent = new Set(); P.active = new Set(); P.floor = -1; P.atExit = false; P.gone = false; P.acc = 0; P.cam = 0;
     C.input.jump = false;
@@ -36,8 +36,6 @@
   // ---------------------------------------------------------------- One physics tick
   function tick() {
     const { L, me, mate, ctx, v } = P;
-    const mx = mate.x; const k = Math.hypot(mate.tx - mate.x, mate.ty - mate.y) > 3 ? 1 : 0.35;
-    mate.x += (mate.tx - mate.x) * k; mate.y += (mate.ty - mate.y) * k;
 
     const goal = E.waterAt(L, clock(), E.drainedBy(L, v.latched));
     P.water = goal < P.water ? Math.max(goal, P.water - 5 * TICK) : goal; // pumped water sinks smoothly
@@ -49,11 +47,13 @@
     for (const y of L.syncs) if (E.pairHeld(y, mine, theirs) && !v.latched.includes(y.id)) once(y.id, { type: 'latch', id: y.id });
     P.active = active;
     P.lifts = M.moveLifts(L, P.lifts, active, TICK);
+    PartnerSync.advance(mate, L, ctx.opp, { active, lifts: P.lifts }, me);
     if (P.gone) return;
 
     const deep = P.water - me.y; // how much of you is under water
     const dir = ((C.input.right ? 1 : 0) - (C.input.left ? 1 : 0)) * (deep > 0.35 ? 0.6 : 1); // wading is slow
-    M.step(L, me, ctx.you, { dir, jump: C.input.jump }, TICK, { active, lifts: P.lifts, partner: mate, partnerDx: mate.x - mx });
+    P.dir = dir;
+    M.step(L, me, ctx.you, { dir, jump: C.input.jump }, TICK, { active, lifts: P.lifts, partner: mate, partnerDx: mate.dx });
     C.input.jump = false;
     P.air = deep > SIZE ? P.air - TICK : Math.min(BREATH, P.air + 2 * TICK);
     if (P.air <= 0) {
@@ -71,15 +71,8 @@
     if (out !== P.atExit) { P.atExit = out; send({ type: 'exit', on: out }); }
   }
 
-  let lastSend = 0; let lastMsg = '';
-  function sendPos(now) {
-    if (now - lastSend < 45) return;
-    const p = [Math.round(P.me.x * 1000) / 1000, Math.round(P.me.y * 1000) / 1000, P.me.ground ? 1 : 0];
-    const msg = p.join() + P.run;
-    if (msg === lastMsg && now - lastSend < 400) return;
-    lastMsg = msg; lastSend = now;
-    P.ctx.live({ p, seed: P.v.seed, attempt: P.v.attempt });
-  }
+  const share = PartnerSync.sender();
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt }, !!P.gone);
 
   // ---------------------------------------------------------------- Drawing
   function draw(canvas, now) {
@@ -145,7 +138,7 @@
       g.strokeStyle = who === ctx.you ? '#fff' : '#ffffff55'; g.lineWidth = u * 0.06; g.stroke();
       box(p.x + 0.2 + look * 0.08, p.y + 0.42, 0.1, 0.16, '#1c1426'); box(p.x + 0.5 + look * 0.08, p.y + 0.42, 0.1, 0.16, '#1c1426');
     };
-    sailor(mate, ctx.opp, Math.sign(Math.round((mate.tx - mate.x) * 20)));
+    sailor(mate, ctx.opp, Math.sign(mate.dir));
     sailor(me, ctx.you, Math.sign(me.vx));
 
     // Water, in front of everything
@@ -172,7 +165,7 @@
     if (P.v && !P.v.over) {
       P.acc += dt;
       while (P.acc >= TICK) { P.acc -= TICK; tick(); }
-      if (!P.gone) sendPos(now);
+      if (!P.gone) sendPos();
     }
     if (P.L) draw(canvas, now);
     requestAnimationFrame(frame);
@@ -187,7 +180,7 @@
   window.GAME_UI.flood = {
     live(data) {
       if (!P.mate || !data || !Array.isArray(data.p) || `${data.seed}:${data.attempt}` !== P.run) return;
-      [P.mate.tx, P.mate.ty] = data.p; P.mate.ground = !!data.p[2];
+      PartnerSync.receive(P.mate, data, performance.now());
     },
     render(el, v, ctx) {
       P.v = v; P.ctx = ctx;

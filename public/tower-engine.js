@@ -172,8 +172,13 @@
 
   const newPlayer = (at) => ({ x: at.x, y: at.y, vx: 0, vy: 0, ground: true, on: null, coyote: 0, buffer: 0, dead: false });
 
+  // How high a box at x can go from y towards `to` before it meets a ceiling.
+  const rise = (walls, x, y, to) => walls.reduce((a, s) => (s.y >= y + SIZE - 0.05 && s.y < a + SIZE && overlap(x + 0.001, x + SIZE - 0.001, s.x, s.x + s.w) ? s.y - SIZE : a), to);
+  const under = (L, x, y, to) => rise(L.solids, x, y, to);
+
   /* Advance one box by dt. input = { dir: -1|0|1, jump: pressed-this-tick }.
-     env = { active: Set of ids held/latched, lifts: current heights, partner: {x,y}|null, partnerDx } */
+     env = { active: Set of ids held/latched, lifts: current heights, partner: {x,y,ground,riding}|null, partnerDx }
+     partner.riding = they are standing on you, so you can't stand on them too. */
   function step(L, p, who, input, dt, env) {
     if (p.dead) return p;
     const x0 = p.x; const y0 = p.y;
@@ -188,7 +193,9 @@
 
 
     p.buffer = input.jump ? 0.12 : p.buffer - dt;
-    p.coyote = p.ground ? 0.08 : p.coyote - dt;
+    // On your partner's head you jump from firm ground only: not again while they are in the air themselves.
+    const firm = p.ground && !(p.on === 'partner' && env.partner && env.partner.ground === false);
+    p.coyote = firm ? 0.08 : p.coyote - dt;
     if (p.buffer > 0 && p.coyote > 0) { p.vy = JUMP; p.ground = false; p.on = null; p.coyote = 0; p.buffer = 0; }
 
     // Sideways (carried along when standing on a moving partner)
@@ -196,7 +203,7 @@
     const dv = ACCEL * dt;
     if (env.swing) p.vx += input.dir * env.swing * dt; // hanging from a rope: momentum, with a gentle push
     else p.vx = Math.abs(want - p.vx) <= dv ? want : p.vx + Math.sign(want - p.vx) * dv;
-    p.x += p.vx * dt + (p.on === 'partner' ? env.partnerDx || 0 : 0);
+    p.x += p.vx * dt + (p.on === 'partner' && Math.abs(env.partnerDx) < 0.5 ? env.partnerDx : 0);
     for (const s of walls) {
       if (overlap(p.y + 0.02, p.y + SIZE - 0.02, s.y, s.y + s.h) && overlap(p.x, p.x + SIZE, s.x, s.x + s.w)) {
         p.x = x0 + SIZE / 2 < s.x + s.w / 2 ? s.x - SIZE : s.x + s.w;
@@ -228,10 +235,15 @@
         if (overlap(p.x, p.x + SIZE, l.x, l.x + l.w) && y0 >= top - slack && p.y <= top + (wasOn === `lift${i}` ? slack : 0)) land(top, `lift${i}`);
       });
       const q = env.partner;
-      if (q && overlap(p.x + 0.05, p.x + SIZE - 0.05, q.x, q.x + SIZE)) {
+      if (q && !q.riding && overlap(p.x + 0.05, p.x + SIZE - 0.05, q.x, q.x + SIZE)) {
         const top = q.y + SIZE;
-        const slack = wasOn === 'partner' ? 0.35 : 0.1;
-        if (y0 >= top - slack && p.y <= top + (wasOn === 'partner' ? slack : 0)) land(top, 'partner');
+        if (wasOn === 'partner') { // carried up and down with them, but never through a ceiling or a ledge
+          if (Math.abs(top - y0) < 3 && !(p.ground && top <= p.y + 0.02)) {
+            const ledges = L.slabs.filter((s) => !(s.fake || (s.who !== null && s.who !== who) || (s.need && !env.active.has(s.need)))).map((s) => ({ x: s.x, w: s.w, y: s.y, h: 0 }));
+            const stop = [...walls, ...ledges].filter((s) => overlap(p.x + 0.001, p.x + SIZE - 0.001, s.x, s.x + s.w) && s.y + s.h <= y0 + 0.001 && s.y + s.h > top).reduce((a, s) => Math.max(a, s.y + s.h), -Infinity);
+            if (stop > top) land(stop, null); else land(rise(walls, p.x, y0, top), 'partner');
+          }
+        } else if (q.ground !== false && y0 >= top - 0.1 && p.y <= top && rise(walls, p.x, y0, top) === top) land(top, 'partner');
       }
     }
 
@@ -251,6 +263,6 @@
 
   return {
     W, H, SIZE, GRAV, FLOORS, PINK, BLUE, PIECES: Object.keys(PIECES), EASY, build, step, moveLifts, newPlayer,
-    pressing, touchingButton, inDoor, touchingStar, overlap, rng,
+    under, pressing, touchingButton, inDoor, touchingStar, overlap, rng,
   };
 });
