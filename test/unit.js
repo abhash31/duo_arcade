@@ -4,7 +4,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights', 'flood', 'worlds', 'heist']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights', 'flood', 'worlds', 'heist', 'kitchen']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -650,6 +650,43 @@ console.log('✓ every game has rules');
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'caught', how: 'guard' }));
   assert(s.over && s.winner === 'draw');
   console.log('✓ museum heist (random museums robbed end to end, security, carrying, hearts)');
+}
+
+// ---------- Tiny Kitchen
+{
+  const K = G('kitchen');
+  const { work } = require('./kitchen-solver');
+  let won = 0; const twists = new Set();
+  for (let i = 0; i < 60; i++) { // random shifts worked by two simulated cooks (more: node test/kitchen-solver.js 60)
+    const level = 1 + (i % 12); const seed = 1 + Math.floor(Math.random() * 2 ** 31);
+    const r = work(level, seed); twists.add(r.twist); if (r.won) won++;
+    assert(level > 8 || r.won, `seed ${seed} shift ${level} can be won`); assert(!r.stuck);
+    if (i % 6 === 0) for (const alone of [0, 1]) assert(!work(level, seed, { alone }).won, `seed ${seed} shift ${level} needs both`);
+  }
+  assert(won >= 57 && twists.size === 5, `${won}/60 shifts won, ${twists.size} twists`);
+  // By hand: chop, pass, cook, plate
+  const s = K.create(0); const T0 = 1e6;
+  const go = (idx, a, now = T0) => K.act(s, idx, { level: s.level, ...a }, now);
+  assert.strictEqual(typeof go(0, { type: 'bin' }), 'string', 'not before you’re both ready');
+  ok(go(0, { type: 'ready' })); assert.strictEqual(s.phase, 'ready'); ok(go(1, { type: 'ready' })); assert.strictEqual(s.phase, 'cook'); assert.strictEqual(s.orders.length, 1);
+  const c = s.chopper; const k = 1 - c;
+  s.pantry[c] = ['tomato']; s.pantry[k] = ['egg'];
+  s.orders = [{ id: 99, name: 'Test Curry', at: T0, ms: 60000, reader: c, items: [{ f: 'tomato', chop: true, cook: true, done: false }, { f: 'egg', chop: false, cook: true, done: false }] }];
+  assert.strictEqual(typeof go(c, { type: 'pantry', f: 'egg' }), 'string', 'not your pantry');
+  ok(go(c, { type: 'pantry', f: 'tomato' })); assert.strictEqual(typeof go(c, { type: 'pan', i: 0 }), 'string', 'not your stove');
+  ok(go(c, { type: 'board', i: 0 })); for (let i = 0; i < K.CHOPS; i++) ok(go(c, { type: 'board', i: 0 }));
+  ok(go(c, { type: 'board', i: 0 })); assert(s.hands[c].chopped); assert.strictEqual(typeof go(c, { type: 'order', id: 99 }), 'string', 'not cooked yet');
+  ok(go(c, { type: 'counter', i: 2 })); assert(go(c, { type: 'counter', i: 1 }).quiet); ok(go(k, { type: 'counter', i: 2 })); ok(go(k, { type: 'pan', i: 0 }));
+  assert.strictEqual(typeof go(k, { type: 'pan', i: 0 }, T0 + 1000), 'string', 'still cooking'); ok(go(k, { type: 'pan', i: 0 }, T0 + 6000)); ok(go(k, { type: 'order', id: 99 }));
+  ok(go(k, { type: 'pantry', f: 'egg' })); ok(go(k, { type: 'pan', i: 1 })); ok(go(k, { type: 'pan', i: 1 }, T0 + 20000)); assert(s.hands[k].burnt); assert.strictEqual(typeof go(k, { type: 'order', id: 99 }), 'string', 'burnt'); ok(go(k, { type: 'bin' }));
+  ok(go(k, { type: 'pantry', f: 'egg' })); ok(go(k, { type: 'pan', i: 1 })); ok(go(k, { type: 'pan', i: 1 }, T0 + 6000)); ok(go(k, { type: 'order', id: 99 }));
+  assert.strictEqual(s.done, 1); assert.strictEqual(s.event.type, 'served');
+  // Late orders cost a heart, secret orders stay on the server, late taps are ignored
+  s.twist = 'secret'; const o = s.orders[0]; const v = K.view(s, 1 - o.reader, T0).orders[0];
+  assert(v.name === null && v.items.every((q) => q === null), 'your partner has to tell you'); assert(K.view(s, o.reader, T0).orders[0].items.every(Boolean));
+  assert(K.tick(s, o.at + o.ms)); assert.strictEqual(s.hearts, 4); assert(K.act(s, 0, { type: 'bin', level: 9 }).quiet);
+  s.hearts = 1; s.orders[0].ms = 0; K.tick(s, T0 + 9e6); assert(s.over && s.winner === 'draw');
+  console.log(`✓ tiny kitchen (random shifts winnable ${won}/60, chopping, cooking, passing, secret orders, hearts)`);
 }
 
 console.log('\nAll unit tests passed.');

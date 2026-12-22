@@ -2,10 +2,10 @@
 
 A private little game portal for two. Open it on two different browsers/phones, anywhere in the world, and play live.
 
-**Games (29):**
+**Games (30):**
 - **Word games:** Word Conversion (WALK → TALK → … → CAKE, one letter at a time) · Word Duel (shared 5-letter word hunt) · Word Scramble (race to unjumble) · Guess the Bollywood Movie · Doodle & Guess (one draws live, one guesses)
 - **Just for us:** Name Place Animal Thing (one letter, 60 seconds, STOP!) · Emoji Charades (describe a movie in emojis only) · Draw Together (one shared canvas, save your art)
-- **Co-op:** Starlight Climb (a puzzle platformer for a pink box and a blue box, with a new random stage every time) · Prison Break (co-op stealth: dodge guards, lasers and searchlights in endless random prisons) · Tied Together (two boxes on one rope climb a random mountain that never ends) · Lights Out (share one lantern through endless random caves) · Flood Escape (climb a flooding submarine before the water catches you) · Two Worlds (one tower, two realities: describe what you see to open each other’s doors) · Museum Heist (sneak in, then carry a one-of-a-kind painting out together)
+- **Co-op:** Starlight Climb (a puzzle platformer for a pink box and a blue box, with a new random stage every time) · Prison Break (co-op stealth: dodge guards, lasers and searchlights in endless random prisons) · Tied Together (two boxes on one rope climb a random mountain that never ends) · Lights Out (share one lantern through endless random caves) · Flood Escape (climb a flooding submarine before the water catches you) · Two Worlds (one tower, two realities: describe what you see to open each other’s doors) · Museum Heist (sneak in, then carry a one-of-a-kind painting out together) · Tiny Kitchen (one chops, one cooks, and everything goes over the counter)
 - **Board games:** Ludo · Connect 4 · Tic Tac Toe · Checkers · Reversi · Dots & Boxes · Five in a Row · Battleship · Snakes & Ladders
 - **Cards & quick fun:** Color Clash (match-colour-or-number card game) · Memory Match · Rock Paper Scissors · Lucky 50 (push-your-luck dice) · Quick Draw (reflex duel)
 

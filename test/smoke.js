@@ -283,6 +283,17 @@ async function act(s, action) {
   await act(b, { type: 'at', on: true, carrying: false, ...job }); assert(a.latest.view.carrying && b.latest.view.carrying);
   console.log('✓ museum heist (live positions, lifting together)');
 
+  // ---- Tiny Kitchen: food reaches the partner over the counter
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'kitchen', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  await act(a, { type: 'ready', level: 1 }); await act(b, { type: 'ready', level: 1 });
+  assert(a.latest.view.phase === 'cook' && b.latest.view.orders.length === 1);
+  const [mine] = a.latest.view.pantry[0];
+  await act(a, { type: 'pantry', f: mine, level: 1 }); await act(a, { type: 'counter', i: 0, level: 1 }); await act(b, { type: 'counter', i: 0, level: 1 });
+  assert(a.latest.view.hands[1].f === mine && a.latest.view.hands[0] === null && !a.latest.view.counter[0]);
+  console.log('✓ tiny kitchen (both ready, passing over the counter)');
+
   // ---- Reconnect keeps you in the room
   const id = 'test-r-' + Date.now();
   const r1 = client(id);
