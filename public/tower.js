@@ -206,7 +206,7 @@
   window.addEventListener('blur', release);
   document.addEventListener('visibilitychange', release);
 
-  function wire(el) {
+  function wire(el, onSkip) {
     // Left and right are one touch area, so a thumb can slide between them.
     const pad = el.querySelector('.tw-dir'); let id = null;
     const steer = (e) => {
@@ -220,9 +220,19 @@
     jump.addEventListener('pointerdown', (e) => { e.preventDefault(); T.input.jump = true; jump.classList.add('on'); });
     for (const n of ['pointerup', 'pointercancel', 'pointerleave']) jump.addEventListener(n, () => jump.classList.remove('on'));
     el.querySelector('.tw').addEventListener('contextmenu', (e) => e.preventDefault());
-    el.querySelector('.tw-skip').addEventListener('click', (e) => { e.currentTarget.blur(); T.ctx.act({ type: 'skip', seed: T.seed }); });
+    el.querySelector('.tw-skip').addEventListener('click', (e) => { e.currentTarget.blur(); onSkip(); });
     el.querySelector('.tw-again').addEventListener('click', () => document.getElementById('rematchBtn')?.click());
   }
+
+  const CONTROLS = `<div class="tw-pad"><div class="tw-dir"><div class="tw-btn tw-left">◀</div><div class="tw-btn tw-right">▶</div></div><div class="tw-btn tw-jump">JUMP</div></div>
+          <p class="tw-keys">Move with <b>←</b> <b>→</b> and jump with <b>↑</b> or <b>Space</b></p>`;
+  function paintSkip(el, votes, ctx) {
+    const skip = el.querySelector('.tw-skip');
+    skip.textContent = votes[ctx.you] ? '🔀 1/2' : votes[ctx.opp] ? '🔀 1/2 — agree?' : '🔀';
+    skip.classList.toggle('on', votes[ctx.opp] && !votes[ctx.you]);
+  }
+  // Prison Break uses the same three buttons.
+  window.BoxControls = { input: T.input, release, wire, paintSkip, html: CONTROLS };
 
   function best(v) {
     let b = 0;
@@ -237,7 +247,7 @@
     },
     render(el, v, ctx) {
       T.v = v; T.ctx = ctx;
-      if (ctx.fresh || !el.querySelector('.tw')) {
+      if (ctx.fresh || !el.querySelector('.tw-canvas')) {
         T.seed = null;
         el.innerHTML = `<div class="tw">
           <div class="tw-hud"><b class="tw-stage"></b><span class="tw-hearts"></span><span class="tw-stars"></span>
@@ -245,10 +255,9 @@
           <div class="tw-view"><canvas class="tw-canvas"></canvas><div class="tw-banner"></div>
             <div class="tw-over" hidden><h2>What a climb! 🌟</h2><p></p><button class="btn primary tw-again">Climb again ↻</button></div></div>
           <p class="tw-tip"></p>
-          <div class="tw-pad"><div class="tw-dir"><div class="tw-btn tw-left">◀</div><div class="tw-btn tw-right">▶</div></div><div class="tw-btn tw-jump">JUMP</div></div>
-          <p class="tw-keys">Move with <b>←</b> <b>→</b> and jump with <b>↑</b> or <b>Space</b></p>
+          ${CONTROLS}
         </div>`;
-        wire(el);
+        wire(el, () => T.ctx.act({ type: 'skip', seed: T.seed }));
       }
       if (T.seed !== v.seed) loadStage(v);
       // A death resets the switches, so they can be pressed (and reported) again.
@@ -257,9 +266,7 @@
       el.querySelector('.tw-stage').textContent = `Stage ${v.stage}`;
       el.querySelector('.tw-hearts').textContent = '❤️'.repeat(Math.max(0, v.hearts)) + '🖤'.repeat(v.maxHearts - Math.max(0, v.hearts));
       el.querySelector('.tw-stars').textContent = `⭐ ${v.stars}`;
-      const skip = el.querySelector('.tw-skip');
-      skip.textContent = v.skip[ctx.you] ? '🔀 1/2' : v.skip[ctx.opp] ? '🔀 1/2 — agree?' : '🔀';
-      skip.classList.toggle('on', v.skip[ctx.opp] && !v.skip[ctx.you]);
+      paintSkip(el, v.skip, ctx);
       const over = el.querySelector('.tw-over');
       over.hidden = !v.over;
       over.querySelector('p').innerHTML = `You and ${esc(ctx.oppName)} reached <b>stage ${v.stage}</b> with <b>${v.stars}</b> star${v.stars === 1 ? '' : 's'}.<br>Best on this device: stage ${top}`;

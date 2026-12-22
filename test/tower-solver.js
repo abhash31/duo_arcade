@@ -27,6 +27,7 @@ function hops(L, who, from, env) {
       for (let i = 0; i < ticks; i++) {
         E.step(L, p, who, { dir, jump: jump && first }, DT, env);
         first = false;
+        if (env.deadly && env.deadly(p, who)) p.dead = true;
         if (p.dead) break outer;
         L.stars.forEach((s, k) => { if (E.touchingStar(p, who, s)) stars.add(k); });
         if (!p.ground) air = true;
@@ -38,7 +39,11 @@ function hops(L, who, from, env) {
   return { out, stars };
 }
 
-function solve(L) {
+/* opts (used by Prison Break):
+   always  ids that count as active all the time     deadly(p, who, active)  extra ways to be caught
+   respawn false = no 'back to the start alone' rule  cards / syncs are read from the level itself */
+function solve(L, opts = {}) {
+  const cards = L.cards || []; const syncs = L.syncs || [];
   const ids = [...new Set([...L.plates, ...L.buttons].map((p) => p.id))];
   // Places that matter: starts, plates, switches, boost spots, each floor's entry and the door.
   const goals = [
@@ -47,16 +52,20 @@ function solve(L) {
     ...L.spots.map((s) => ({ ...s, kind: 'boost' })),
     ...L.plates.map((p) => ({ x: p.x + 0.1, y: p.y, kind: 'plate', plate: p })),
     ...L.buttons.map((b) => ({ x: b.x, y: b.y, kind: 'button', id: b.id })),
+    ...cards.map((c, i) => ({ x: c.x, y: c.y, kind: 'card', who: c.who, id: `card${i}` })),
     { x: L.door.x + 0.6, y: L.door.y, kind: 'door' },
   ];
   const graphs = new Map(); const gotStars = new Set();
 
+  const memo = new Map();
   function reach(who, start, active, partner) {
-    const act = new Set(active);
+    const act = new Set([...active].filter((id) => !id.startsWith('card')).concat(opts.always || []));
     const gk = `${who}|${[...act].sort()}|${partner ? key(partner) : ''}`;
     if (!graphs.has(gk)) graphs.set(gk, new Map());
+    const mk = `${gk}|${key(start)}`;
+    if (memo.has(mk)) return memo.get(mk);
     const graph = graphs.get(gk);
-    const env = { active: act, partner, partnerDx: 0, lifts: L.lifts.map((l) => (act.has(l.id) ? l.y1 : l.y0)) };
+    const env = { deadly: opts.deadly && ((p, w) => opts.deadly(p, w, act)), active: act, partner, partnerDx: 0, lifts: L.lifts.map((l) => (act.has(l.id) ? l.y1 : l.y0)) };
     const seen = new Map([[key(start), start]]); const queue = [start];
     while (queue.length) {
       const at = queue.pop();
@@ -73,7 +82,8 @@ function solve(L) {
       stars.forEach((s) => gotStars.add(s));
       for (const n of out) if (!seen.has(key(n))) { seen.set(key(n), n); queue.push(n); }
     }
-    return [...seen.values()];
+    memo.set(mk, [...seen.values()]);
+    return memo.get(mk);
   }
   const arrived = (spots, g) => spots.some((s) => Math.abs(s.y - g.y) < 0.06 && (g.kind === 'door' ? E.inDoor({ ...s }, L)
     : g.kind === 'plate' || g.kind === 'button' ? E.touchingButton({ ...s, ground: true }, { ...g, x: g.plate ? g.plate.x : g.x, w: g.plate ? 1 : 0.8 }) : Math.abs(s.x - g.x) < 0.35));
@@ -91,17 +101,21 @@ function solve(L) {
     const k = queue.shift();
     const st = states.get(k);
     for (const who of [0, 1]) {
-      const dead = [...st.at]; dead[who] = who; // goals 0 and 1 are the two starting spots
-      edges.push([k, add(dead[0], dead[1], new Set())]);
+      if (opts.respawn !== false) {
+        const dead = [...st.at]; dead[who] = who; // goals 0 and 1 are the two starting spots
+        edges.push([k, add(dead[0], dead[1], new Set())]);
+      }
       const other = goals[st.at[1 - who]];
       const active = new Set(st.latched);
       if (other.plate && E.pressing({ ...other, ground: true }, 1 - who, other.plate)) active.add(other.plate.id);
       const spots = reach(who, goals[st.at[who]], active, other.kind === 'boost' ? { x: other.x, y: other.y } : null);
       goals.forEach((g, gi) => {
-        if (gi === st.at[who] || !arrived(spots, g)) return;
+        if (gi === st.at[who] || (g.kind === 'card' && g.who !== who) || !arrived(spots, g)) return;
         const latched = new Set(st.latched);
-        if (g.kind === 'button') latched.add(g.id);
+        if (g.kind === 'button' || g.kind === 'card') latched.add(g.id);
         const at = [...st.at]; at[who] = gi;
+        const held = at.map((i) => goals[i].plate?.id); // two plates pressed at the same moment
+        for (const y of syncs) if (held.includes(y.a) && held.includes(y.b)) latched.add(y.id);
         edges.push([k, add(at[0], at[1], latched)]);
       });
     }
@@ -109,7 +123,7 @@ function solve(L) {
   // Walk backwards from "both in the door" to find states that can't finish any more.
   const back = new Map();
   edges.forEach(([a, b]) => { if (!back.has(b)) back.set(b, []); back.get(b).push(a); });
-  const good = new Set([...states].filter(([, s]) => s.at[0] === door && s.at[1] === door).map(([k]) => k));
+  const good = new Set([...states].filter(([, s]) => s.at[0] === door && s.at[1] === door && cards.every((_, i) => s.latched.has(`card${i}`))).map(([k]) => k));
   const stack = [...good];
   while (stack.length) for (const a of back.get(stack.pop()) || []) if (!good.has(a)) { good.add(a); stack.push(a); }
   // Skipping co-operation: can one box reach the door while the other never leaves the start?

@@ -210,6 +210,18 @@ async function act(s, action) {
   assert.deepStrictEqual(b.latest.scores, [0, 0], 'co-op: no points against each other');
   console.log('✓ starlight climb (live positions, next stage)');
 
+  // ---- Prison Break: positions reach the partner, being caught locks both down
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'prison', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  const run = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
+  liveGot = null;
+  a.emit('game:live', { p: [2, 1, 1], ...run }); await wait(80);
+  assert.deepStrictEqual(liveGot && liveGot.p, [2, 1, 1], 'position relayed');
+  await act(b, { type: 'caught', how: 'guard', ...run });
+  assert.strictEqual(a.latest.view.chances, 4); assert.strictEqual(a.latest.view.attempt, run.attempt + 1);
+  console.log('✓ prison break (live positions, lockdown)');
+
   // ---- Reconnect keeps you in the room
   const id = 'test-r-' + Date.now();
   const r1 = client(id);

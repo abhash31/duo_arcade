@@ -4,7 +4,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -423,6 +423,45 @@ console.log('✓ every game has rules');
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'die' }));
   assert(s.over && s.winner === 'draw', 'team game: no single winner');
   console.log('✓ starlight climb (random stages solvable, shared hearts, stars, door, skip vote)');
+}
+
+// ---------- Prison Break
+{
+  const Pb = G('prison');
+  const E = require('../public/prison-engine');
+  const { check, crossLight } = require('./prison-solver');
+  assert.strictEqual(JSON.stringify(E.build(7, 4)), JSON.stringify(E.build(7, 4)), 'both browsers build the same prison');
+  // Random prisons, checked by the solver (more: node test/prison-solver.js 25).
+  for (let i = 0; i < 6; i++) {
+    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + (i % 3));
+    const r = check(L); const tag = `seed ${L.seed} level ${L.level} (${L.pieces})`;
+    assert(r.solvable, `${tag} can be escaped`); assert.strictEqual(r.stuck.length, 0, `${tag} has no dead ends`); assert(!r.solo, `${tag} needs both players`);
+  }
+  for (const level of [1, 12]) { // the fastest searchlight can still be crossed, both ways
+    const L = E.build(99, level, ['light', 'cell', 'wall']);
+    assert(crossLight(L, L.lights[0]) && crossLight(L, L.lights[0], true), `searchlight crossable at level ${level}`);
+  }
+  // Guards: seen in front, not behind, not while he's on the phone.
+  const Lg = E.build(5, 1, ['guard', 'cell', 'wall']); const g = Lg.guards[0]; const gs = E.newGuards(Lg, 0);
+  gs[0].x = (g.x0 + g.x1) / 2; gs[0].dir = 1;
+  const at = (x) => ({ x: x - 0.4, y: g.y });
+  assert(E.guardSees(g, gs[0], at(gs[0].x + 1.2)) && !E.guardSees(g, gs[0], at(gs[0].x - 1.2)), 'torch points one way');
+  for (let i = 0; i < 180; i++) E.moveGuards(Lg, gs, new Set([g.id]), i / 60, 1 / 60);
+  assert(gs[0].away && !E.guardSees(g, gs[0], at(gs[0].x + 0.6)), 'the phone keeps him busy');
+  // Server rules
+  const s = Pb.create(0, 0);
+  const go = (idx, a) => Pb.act(s, idx, { seed: s.seed, attempt: s.attempt, ...a }, 1000);
+  ok(go(0, { type: 'exit', on: true })); ok(go(1, { type: 'exit', on: true })); assert.strictEqual(s.level, 1, 'the hatch needs both keycards');
+  ok(go(0, { type: 'card' })); const old = { seed: s.seed, attempt: s.attempt };
+  ok(go(1, { type: 'caught', how: 'laser' }));
+  assert.strictEqual(s.chances, 4); assert.deepStrictEqual(s.cards, [false, false], 'lockdown puts the keycards back'); assert.strictEqual(s.seed, old.seed, 'same prison again');
+  assert(Pb.act(s, 0, { ...old, type: 'caught' }).quiet && s.chances === 4, 'both caught at once costs one chance');
+  assert.strictEqual(Pb.cleanLive(s, { p: [1, 2, 1], ...old }), null, 'positions from before the lockdown are dropped');
+  ok(go(0, { type: 'card' })); ok(go(1, { type: 'card' })); ok(go(0, { type: 'exit', on: true })); ok(go(1, { type: 'exit', on: true }));
+  assert.strictEqual(s.level, 2); assert.strictEqual(s.chances, 5); assert.notStrictEqual(s.seed, old.seed, 'new prison');
+  for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'caught' }));
+  assert(s.over && s.winner === 'draw');
+  console.log('✓ prison break (random prisons escapable, guards, searchlights, keycards, lockdown)');
 }
 
 console.log('\nAll unit tests passed.');
