@@ -28,10 +28,12 @@
       tip: 'Slip behind the curtains when the guard comes past. His torch only shines the way he walks.',
       make(b, r) { b.guard(1.5, 9.5, [3.3, 5.5, 7.7], r.next()); },
     },
-    keys: { // a vault door that needs two people, from either side
-      w: 11.5, stops: [0.8, 3, 5, 8, 10], pads: [[2.1, 4], [7.6, 9.5]], door: 6.1,
-      tip: 'Stand on both 🔑 plates at the same time to open the vault door.',
-      make(b) { b.pair(2.1, 4, 'L'); b.pair(7.6, 9.5, 'R'); b.door(6.1); },
+    keys: { // a vault door with a pink and a blue lock: each of you fetches the key of your own colour
+      w: 11.5, stops: [0.8, 2.9, 4.9, 7.6, 9.9],
+      tip: 'Each of you grabs the key of your own colour, then takes it to the vault door.',
+      make(b, r) { // one key at walking height, one that takes a jump
+        const who = r.int(2); b.key(1.9, r.chance(0.5) ? 2.5 : 0.8, who); b.key(3.9, 2.5, 1 - who); b.door(6.1);
+      },
     },
     hold: { // a laser that stays off only while someone holds a plate
       w: 6.4, stops: [0.8, 2, 4.4, 5.6], pads: [[1.5], [3.9]],
@@ -45,7 +47,7 @@
   function build(seed, level = 1, forced = null) {
     const next = T.rng(seed);
     const r = { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p };
-    const L = { seed, level, solids: [], slabs: [], gates: [], lifts: [], spikes: [], buttons: [], plates: [], pairs: [], lasers: [], cameras: [], guards: [], floors: [], rooms: [], starts: [] };
+    const L = { seed, level, solids: [], slabs: [], gates: [], lifts: [], spikes: [], buttons: [], plates: [], keys: [], doors: [], lasers: [], cameras: [], guards: [], floors: [], rooms: [], starts: [] };
     const names = Object.keys(ROOMS); let list = forced;
     if (!list) {
       const n = roomsFor(level); list = [];
@@ -68,11 +70,8 @@
         guard: (a, c, covers, phase) => L.guards.push({ x0: x0 + a, x1: x0 + c, y, covers: covers.map((q) => x0 + q), phase, speed: Math.min(2.2, 1.4 + level * 0.07) }),
         laser: (a, plate, phase) => L.lasers.push({ x: x0 + a, y, h: 6, id: plate && id(plate), phase, period: Math.max(2.6, 3.4 - level * 0.07) }),
         plate: (a, g) => L.plates.push({ x: x0 + a, y, w: 1, id: id(g), who: null }),
-        pair: (a, c, side) => { // either pair opens the door; it locks again for the way back
-          L.plates.push({ x: x0 + a, y, w: 1, id: id(`${side}a`), who: null, key: true }, { x: x0 + c, y, w: 1, id: id(`${side}b`), who: null, key: true });
-          L.pairs.push({ a: id(`${side}a`), b: id(`${side}b`), door: id('d') });
-        },
-        door: (a) => { for (const dir of [1, -1]) L.gates.push({ x: x0 + a, y, w: 0.6, h: 7, id: id('d'), dir }); }, // solid from both sides
+        key: (a, up, who) => L.keys.push({ x: x0 + a, y: y + up, floor: y, who, door: id('d') }), // the middle of the key
+        door: (a) => { L.doors.push({ x: x0 + a, y, w: 0.6, h: 7, id: id('d') }); for (const dir of [1, -1]) L.gates.push({ x: x0 + a, y, w: 0.6, h: 7, id: id('d'), dir }); }, // solid from both sides
       };
       room.make(b, r);
       L.rooms.push({ name, x: x0, w: room.w, y, tip: room.tip, stops: room.stops.map((q) => x0 + q), pads: (room.pads || []).map((s) => s.map((q) => x0 + q)) });
@@ -118,6 +117,9 @@
     return p;
   }
 
+  const touchingKey = (p, who, k) => k.who === who && Math.hypot(p.x + SIZE / 2 - k.x, p.y + SIZE / 2 - k.y) < 0.75;
+  const atDoor = (p, d) => p.x + SIZE > d.x - 0.7 && p.x < d.x + d.w + 0.7 && p.y < d.y + 2.5; // close enough to use your key
+
   // Every museum has one one-of-a-kind painting.
   const HOW = ['Grumpy', 'Sleepy', 'Dancing', 'Lonely', 'Golden', 'Suspicious', 'Flying', 'Tiny', 'Royal', 'Confused', 'Midnight', 'Dramatic', 'Invisible', 'Spicy', 'Forgotten'];
   const WHAT = ['Teapot', 'Mango', 'Pigeon', 'Samosa', 'Umbrella', 'Cactus', 'Moustache', 'Rickshaw', 'Goldfish', 'Pillow', 'Cow', 'Sock', 'Volcano', 'Cloud', 'Potato'];
@@ -128,5 +130,5 @@
     return { title, hue, shapes };
   }
 
-  return { SIZE, REACH, HEAVY, COVER, TORCH, BEAM, ROOMS: Object.keys(ROOMS), TEAM, build, roomsFor, sweep, laserOn, spotted, step, art };
+  return { SIZE, REACH, HEAVY, COVER, TORCH, BEAM, ROOMS: Object.keys(ROOMS), TEAM, build, roomsFor, sweep, laserOn, spotted, step, touchingKey, atDoor, art };
 });

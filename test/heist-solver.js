@@ -12,7 +12,6 @@ function rob(L, { alone = false, patience = 40 } = {}) {
   // Advance everyone by one tick; dirs = what each box presses. False = somebody was noticed.
   function tick(q, dirs) {
     const h = held(q.p);
-    for (const y of L.pairs) if (h.has(y.a) && h.has(y.b)) q.open.add(y.door);
     const active = new Set([...q.open, ...h]);
     q.p.forEach((p, i) => {
       if (alone && i === 1) return;
@@ -41,16 +40,31 @@ function rob(L, { alone = false, patience = 40 } = {}) {
     }
     return false;
   }
+  // Fetch your own key: walk under it, and jump if it hangs high. Then take it to the door.
+  function fetch(i, k) {
+    if (!go(i, k.x)) return false;
+    for (let n = 0; n < 60; n++) {
+      if (E.touchingKey(s.p[i], i, k)) { while (!s.p[i].ground) if (!tick(s, [0, 0])) return false; return true; }
+      if (n === 0) s.p[i].buffer = 0.1; // press JUMP
+      if (!tick(s, [0, 0])) return false;
+    }
+    return false;
+  }
   const both = alone ? [0] : [0, 1];
   const trip = (rooms, back) => {
     for (const room of rooms) {
       const stops = back ? [...room.stops].reverse() : room.stops; const pads = back ? [...room.pads].reverse() : room.pads;
       const lead = back ? [1, 0] : [0, 1]; // whoever is in front goes first
       const crew = alone ? [0] : lead;
-      if (room.name === 'keys') { // shuffle to the plates, open up, shuffle through
-        const at = back ? [10.8, 10, 8.1, 5.4, 3.4, 1.2] : [0.8, 2.6, 4.5, 7.3, 9, 10.7]; const P = at.map((q) => room.x + q);
-        const [a, b] = crew; const plan = [[a, 0], [b, 0], [a, 1], [b, 1], [a, 2], [b, 2], [a, 3], [b, 3], [a, 4], [b, 4], [a, 5], [b, 5]];
-        for (const [who, k] of plan) if (who !== undefined && !go(who, P[k])) return `${room.name}: ${at[k]}`;
+      if (room.name === 'keys' && !back) {
+        const door = L.doors.find((d) => d.x > room.x && d.x < room.x + room.w); const inside = [];
+        for (const i of crew) {
+          if (!fetch(i, L.keys.find((k) => k.who === i && k.door === door.id))) return `${room.name}: ${i} can't get the key`;
+          if (!go(i, door.x - 0.6 - (i ? 0.3 : 0)) || !E.atDoor(s.p[i], door)) return `${room.name}: ${i} can't reach the lock`;
+          inside.push(i);
+        }
+        if (inside.length === 2) s.open.add(door.id);
+        for (const i of crew) for (const x of room.stops.slice(3)) if (!go(i, x)) return `${room.name}: door`;
       } else if (room.name === 'hold') {
         const near = pads[0][0] + 0.5; const far = pads[1][0] + 0.5;
         if (crew[1] === undefined) { for (const x of [near, far, stops[3]]) if (!go(crew[0], x)) return `${room.name}: alone`; continue; }
@@ -63,7 +77,7 @@ function rob(L, { alone = false, patience = 40 } = {}) {
   if (bad) return { ok: false, at: `in, ${bad}` };
   for (const i of both) if (!go(i, L.painting.x + (i ? 0.4 : 1.6))) return { ok: false, at: 'painting' };
   if (alone) return { ok: true };
-  s.carrying = true; s.open = new Set(); const half = s.t;
+  s.carrying = true; const half = s.t;
   for (const x of [1, -0.3]) for (const i of [1, 0]) if (!go(i, L.painting.x + x - 1)) return { ok: false, at: 'leaving the painting' };
   bad = trip([...L.rooms].reverse(), true);
   if (bad) return { ok: false, at: `out, ${bad}` };

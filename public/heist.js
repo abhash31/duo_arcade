@@ -20,7 +20,7 @@
     P.t0 = performance.now() - v.elapsed;
     P.me = M.newPlayer(at[you]);
     P.mate = PartnerSync.make({ x: at[opp].x, y: at[opp].y }, P.mate);
-    P.held = new Set(); P.sent = new Set(); P.atGoal = false; P.carrying = v.carrying; P.busted = false; P.seen = 0; P.room = null; P.acc = 0; P.cam = null;
+    P.held = new Set(); P.sent = new Set(); P.up = Object.fromEntries(v.open.map((id) => [id, 1])); P.step = null; P.atGoal = false; P.carrying = v.carrying; P.busted = false; P.seen = 0; P.room = null; P.acc = 0; P.cam = null;
     C.input.jump = false;
     if (!newMuseum && v.caught) banner('🚨 ALARM!', `${v.caught.by === you ? 'You' : P.ctx.oppName} ${v.caught.how === 'laser' ? '' : v.caught.by === you ? 'were ' : 'was '}${HOW[v.caught.how]}`);
     else if (v.loot.length > P.stolen) banner('Got away! 🚐', `“${v.loot[v.loot.length - 1]}” is yours. Next: “${P.art.title}”`);
@@ -36,6 +36,21 @@
   const setTip = (text) => { const t = document.querySelector('.tw-tip'); if (t) t.textContent = `💡 ${text}`; };
   const once = (key, action) => { if (!P.sent.has(key)) { P.sent.add(key); send(action); } };
 
+  // Your key for this vault: 0 = still hanging there, 1 = you're carrying it, 2 = in the lock. Yours counts straight away.
+  function keyState(door, who) {
+    const k = P.v.keys[door] ? P.v.keys[door][who] : 0;
+    if (who !== P.ctx.you) return k;
+    return P.sent.has(`lock${door}`) ? 2 : P.sent.has(`key${door}`) ? Math.max(1, k) : k;
+  }
+  const colour = (who) => (who ? 'blue' : 'pink');
+  function vaultTip(step, v) {
+    const me = colour(P.ctx.you);
+    if (step === 'open') return v.carrying ? 'This vault is still open. Carry the painting straight through.' : 'The vault is open. Go through!';
+    if (step === 0) return `Grab the ${me} key, that one is yours. Jump if it hangs too high.`;
+    if (step === 1) return `You’ve got the ${me} key! Take it to the ${me} lock on the vault door.`;
+    return `Your key is in. Now ${P.ctx.oppName} needs to bring the ${colour(P.ctx.opp)} key.`;
+  }
+
   // ---------------------------------------------------------------- One physics tick
   function tick() {
     const { L, me, mate, ctx, v } = P;
@@ -45,12 +60,18 @@
     const mine = press(me, ctx.you); const theirs = press(at, ctx.opp);
     P.held = new Set([...mine, ...theirs]);
     PartnerSync.advance(mate, L, me);
-    for (const y of L.pairs) if (!v.open.includes(y.door) && ((mine.includes(y.a) && theirs.includes(y.b)) || (mine.includes(y.b) && theirs.includes(y.a)))) once(`${y.door}${v.carrying}`, { type: 'door', id: y.door });
 
     const dir = (C.input.right ? 1 : 0) - (C.input.left ? 1 : 0);
     P.dir = dir;
     E.step(L, me, ctx.you, { dir, jump: C.input.jump }, TICK, { active: new Set([...v.open, ...P.held]), carrying: v.carrying, partner: at });
     C.input.jump = false;
+    for (const k of L.keys) {
+      const at2 = keyState(k.door, ctx.you);
+      if (at2 === 0 && E.touchingKey(me, ctx.you, k)) { once(`key${k.door}`, { type: 'key', id: k.door }); if (navigator.vibrate) navigator.vibrate(30); }
+      if (at2 === 1 && E.atDoor(me, L.doors.find((d) => d.id === k.door))) { once(`lock${k.door}`, { type: 'lock', id: k.door }); if (navigator.vibrate) navigator.vibrate(30); }
+    }
+    for (const d of L.doors) if (v.open.includes(d.id) && P.up[d.id] === undefined) { P.up[d.id] = 0; banner('🔓 Vault open!', 'Both keys are in'); }
+    for (const id in P.up) P.up[id] = Math.min(1, P.up[id] + TICK / 0.7); // sliding up
     const how = E.spotted(L, me, clock(), P.held);
     P.seen = how ? P.seen + TICK : Math.max(0, P.seen - TICK); // a blink of light is forgiven
     if (P.seen > (how === 'laser' ? 0.05 : 0.15)) {
@@ -64,10 +85,13 @@
     if (v.carrying !== P.carrying) { P.carrying = v.carrying; P.atGoal = false; P.room = null; banner('Got it! 🖼️', 'It’s heavy. Carry it back to the van together!'); }
     if (there !== P.atGoal) { P.atGoal = there; send({ type: 'at', on: there, carrying: v.carrying }); }
     const room = L.rooms.find((q) => m >= q.x && m < q.x + q.w) || (m < 5 ? 'van' : 'art');
-    if (room !== P.room) {
-      P.room = room;
+    const vault = room.name === 'keys' && L.doors.find((d) => d.x > room.x && d.x < room.x + room.w);
+    const step = vault ? (v.open.includes(vault.id) ? 'open' : keyState(vault.id, ctx.you)) : null;
+    if (room !== P.room || step !== P.step) {
+      P.room = room; P.step = step;
       if (room === 'van') setTip(v.carrying ? 'Get the painting into the van, both of you!' : 'Sneak to the far right to find the painting.');
       else if (room === 'art') setTip(v.carrying ? 'Walk back in step: you can’t go further than your partner keeps up.' : 'There it is! Stand by the painting together to lift it.');
+      else if (vault) setTip(vaultTip(step, v));
       else setTip(room.tip);
     }
   }
@@ -141,15 +165,36 @@
       box(z.x - 0.16, z.y + z.h, 0.32, 0.2, '#1c1426'); box(z.x - 0.16, z.y, 0.32, 0.08, '#1c1426');
       if (on || soon) { g.save(); g.globalAlpha = on ? 1 : 0.25 + 0.2 * Math.sin(tt * 40); g.shadowColor = '#ff4d4d'; g.shadowBlur = u * 0.4; box(z.x - 0.05, z.y, 0.1, z.h, '#ff4d4d'); g.restore(); }
     }
-    for (const q of L.gates) {
-      if (q.dir < 0 || !seen(q.x, 1)) continue; // each door is stored once per side
-      g.globalAlpha = v.open.includes(q.id) ? 0.14 : 1; box(q.x, q.y, q.w, q.h, '#8c96a8'); for (let i = 0; i < 6; i++) box(q.x + 0.1, q.y + 0.4 + i, q.w - 0.2, 0.12, '#5b6474');
-      text('🔒', q.x + 0.3, q.y + 1.4, 0.42, '#fff'); g.globalAlpha = 1;
+    const key = (x, y, who, s = 1, glow = false) => { // lying flat, ring on the left
+      g.save();
+      if (glow) { g.shadowColor = COLOR[who]; g.shadowBlur = u * 0.5; }
+      g.strokeStyle = '#1c1426'; g.fillStyle = COLOR[who]; g.lineJoin = 'round';
+      const path = () => { g.beginPath(); g.arc(X(x - 0.24 * s), Y(y), 0.17 * s * u, 0, 7); g.moveTo(X(x - 0.07 * s), Y(y)); g.lineTo(X(x + 0.4 * s), Y(y)); g.moveTo(X(x + 0.2 * s), Y(y)); g.lineTo(X(x + 0.2 * s), Y(y - 0.17 * s)); g.moveTo(X(x + 0.37 * s), Y(y)); g.lineTo(X(x + 0.37 * s), Y(y - 0.17 * s)); };
+      path(); g.lineWidth = 0.2 * s * u; g.stroke(); g.shadowBlur = 0; path(); g.strokeStyle = COLOR[who]; g.lineWidth = 0.1 * s * u; g.stroke();
+      g.restore();
+    };
+    for (const q of L.doors) {
+      if (!seen(q.x - 0.5, 2)) continue;
+      const up = P.up[q.id] === undefined ? 0 : P.up[q.id]; const lift = up * 4.6; const h = q.h - lift; // slides up into the wall
+      box(q.x - 0.12, q.y + 6.9, q.w + 0.24, 0.3, '#4a5162');
+      box(q.x, q.y + lift, q.w, h, '#8c96a8'); for (let i = 0; i < 6; i++) if (i + 0.4 < h) box(q.x + 0.1, q.y + lift + 0.4 + i, q.w - 0.2, 0.12, '#5b6474');
+      round(q.x - 0.22, q.y + lift + 0.62, q.w + 0.44, 1.9, 0.14); g.fillStyle = '#39404f'; g.fill(); // the lock plate
+      for (const who of [0, 1]) {
+        const y = q.y + lift + 2.05 - who * 0.95; const inside = up > 0 || keyState(q.id, who) === 2;
+        g.beginPath(); g.arc(X(q.x + 0.3), Y(y), u * 0.36, 0, 7); g.fillStyle = inside ? COLOR[who] : '#1c1426'; g.fill(); g.strokeStyle = COLOR[who]; g.lineWidth = u * 0.08; g.stroke();
+        if (inside) text('✓', q.x + 0.3, y, 0.46, '#1c1426'); else { g.beginPath(); g.arc(X(q.x + 0.3), Y(y + 0.07), u * 0.1, 0, 7); g.fillStyle = COLOR[who]; g.fill(); box(q.x + 0.26, y - 0.2, 0.08, 0.26, COLOR[who]); }
+      }
+    }
+    for (const k of L.keys) {
+      if (!seen(k.x - 1, 2) || keyState(k.door, k.who) !== 0 || v.open.includes(k.door)) continue;
+      const y = k.y + 0.07 * Math.sin(tt * 3 + k.x); const mine = k.who === ctx.you;
+      if (k.y - k.floor > 1.5) box(k.x - 0.02, y + 0.15, 0.04, k.floor + 7 - y, '#ffffff22'); else { box(k.x - 0.3, k.floor, 0.6, 0.3, '#8d86a8'); box(k.x - 0.4, k.floor + 0.3, 0.8, 0.08, '#b9b3cf'); }
+      key(k.x, y, k.who, 1.15, true);
+      if (mine) text('yours', k.x, y + 0.5, 0.3, '#fff');
     }
     for (const p of L.plates) {
       if (!seen(p.x, 1)) continue;
       const down = P.held.has(p.id); round(p.x, p.y, p.w, down ? 0.07 : 0.16, 0.05); g.fillStyle = down ? '#5ee0a0' : '#fff'; g.fill();
-      if (p.key) { g.globalAlpha = down ? 1 : 0.8; text('🔑', p.x + 0.5, p.y + 1.35, 0.4, '#ffd84d'); g.globalAlpha = 1; }
     }
 
     // The painting: on its easel, or between the two of you
@@ -165,6 +210,7 @@
     };
     thief(mate, ctx.opp, Math.sign(mate.dir));
     thief(me, ctx.you, Math.sign(Math.round(me.vx)));
+    for (const [p, who] of [[mate, ctx.opp], [me, ctx.you]]) for (const k of L.keys) if (k.who === who && keyState(k.door, who) === 1) key(p.x + SIZE / 2, p.y + (who === ctx.you ? 1.55 : 1.2), who, 1.05, true); // carried over your head
     if (v.carrying) {
       const mx = (me.x + mate.x) / 2 + SIZE / 2; const my = (me.y + mate.y) / 2 + SIZE + 0.08; const pull = Math.max(0, Math.abs(me.x - mate.x) - E.REACH + 0.5);
       g.strokeStyle = pull > 0 ? '#ff8a6b' : '#ffffffaa'; g.lineWidth = u * 0.08; g.lineCap = 'round';

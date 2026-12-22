@@ -640,13 +640,25 @@ console.log('✓ every game has rules');
   for (let i = 0; i < 200; i++) E.step(flat, p, 0, { dir: 1, jump: false }, 1 / 60, { active: none, carrying: true, partner: { x: 0, y: 0 } });
   assert(p.x > 2 && p.x <= E.REACH + 0.01, 'the painting holds you back');
   assert(new Set([...Array(40).keys()].map((i) => E.art(i * 977).title)).size > 25, 'plenty of masterpieces');
+  // Keys: one each, in reach, and the door is shut until both are in
+  for (let i = 0; i < 30; i++) {
+    const Lk = E.build(900 + i, 1, ['keys', 'camera']); assert.deepStrictEqual(Lk.keys.map((k) => k.who).sort(), [0, 1]);
+    assert(Lk.keys.every((k) => k.x < Lk.doors[0].x - 1 && k.y - k.floor <= 2.6), 'both keys hang in reach, before the door');
+    assert(!E.touchingKey({ x: Lk.keys[0].x - 0.4, y: Lk.keys[0].y - 0.4 }, 1 - Lk.keys[0].who, Lk.keys[0]), 'you can’t take your partner’s key');
+  }
   // Server rules
   const s = Mh.create(0, 0);
   const go = (idx, a) => Mh.act(s, idx, { seed: s.seed, attempt: s.attempt, ...a }, 5000);
+  s.map = E.build(s.seed, 1, ['keys', 'camera']); const door = s.map.doors[0].id;
+  assert(go(0, { type: 'lock', id: door }).quiet && !s.keys[door][0], 'no key, no unlocking'); assert.strictEqual(typeof go(0, { type: 'key', id: 'nope' }), 'string');
+  ok(go(0, { type: 'key', id: door })); assert(go(0, { type: 'key', id: door }).quiet); ok(go(0, { type: 'lock', id: door })); assert.deepStrictEqual([s.open, s.keys[door]], [[], [2, 0]], 'one key is not enough');
+  ok(go(0, { type: 'caught', how: 'camera' })); assert.deepStrictEqual([s.open, s.keys], [[], {}], 'after an alarm the keys hang in their places again'); s.hearts = 5;
+  for (const i of [1, 0]) { ok(go(i, { type: 'key', id: door })); ok(go(i, { type: 'lock', id: door })); }
+  assert.deepStrictEqual(s.open, [door], 'both keys open the vault');
   ok(go(0, { type: 'at', on: true, carrying: false })); assert(!s.carrying, 'one of you can’t lift it'); ok(go(1, { type: 'at', on: true, carrying: false })); assert(s.carrying);
   assert(go(0, { type: 'at', on: true, carrying: false }).quiet, 'late message from the way in is ignored');
   const old = { seed: s.seed, attempt: s.attempt };
-  ok(go(0, { type: 'caught', how: 'laser' })); assert.strictEqual(s.hearts, 4); assert(s.carrying, 'you keep the painting'); assert(Mh.act(s, 1, { ...old, type: 'caught' }).quiet && s.hearts === 4, 'caught together costs one heart');
+  ok(go(0, { type: 'caught', how: 'laser' })); assert.strictEqual(s.hearts, 4); assert(s.carrying, 'you keep the painting'); assert.deepStrictEqual(s.open, [door], 'the vault stays open for the way back'); assert(Mh.act(s, 1, { ...old, type: 'caught' }).quiet && s.hearts === 4, 'caught together costs one heart');
   ok(go(0, { type: 'at', on: true, carrying: true })); ok(go(1, { type: 'at', on: true, carrying: true }));
   assert.strictEqual(s.level, 2); assert.strictEqual(s.hearts, 5); assert.deepStrictEqual(s.loot, [E.art(old.seed).title]); assert(!s.carrying);
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'caught', how: 'guard' }));
