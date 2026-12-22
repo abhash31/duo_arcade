@@ -689,4 +689,19 @@ console.log('✓ every game has rules');
   console.log(`✓ tiny kitchen (random shifts winnable ${won}/60, chopping, cooking, passing, secret orders, hearts)`);
 }
 
+// ---------- Lobby: every game is listed once, on the right side
+{
+  const fs = require('fs'); const path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const ids = [...read('server.js').matchAll(/^  (\w+): require\('\.\/games\/(\w+)'\)/gm)].map((m) => m[1]);
+  const groups = new Function(`return ${read('public/app.js').match(/const GROUPS = (\{[\s\S]*?\n  \});/)[1]}`)();
+  const listed = (m) => groups[m].flatMap(([, list]) => list);
+  assert.strictEqual(listed('coop').length + listed('versus').length, ids.length, 'every game is listed');
+  for (const id of ids) {
+    assert(listed(G(id).coop ? 'coop' : 'versus').includes(id), `${id} is under the right tab`);
+    assert.strictEqual(!!G(id).coop, !!G(id).noResign, `${id}: nobody can give up in a co-op game`);
+  }
+  console.log(`✓ lobby (${listed('coop').length} co-op and ${listed('versus').length} versus games)`);
+}
+
 console.log('\nAll unit tests passed.');

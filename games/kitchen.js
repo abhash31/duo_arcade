@@ -120,8 +120,9 @@ const QUIET = { quiet: true };
 
 module.exports = {
   title: 'Tiny Kitchen',
-  blurb: 'Co-op cooking. One chops, one cooks, and everything goes over the counter.',
+  blurb: 'One chops, one cooks. Pass it over the counter!',
   noResign: true,
+  coop: true,
   FOOD, TWISTS, CHOPS, SLOTS, newShift, crosses, panState, chopsNeeded, tick,
   rules: [
     'You run a tiny kitchen together. One of you has the chopping boards 🔪, the other has the stove 🍳. You swap jobs every shift.',

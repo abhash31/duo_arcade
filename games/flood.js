@@ -20,8 +20,9 @@ function newLevel(s, now) {
 
 module.exports = {
   title: 'Flood Escape',
-  blurb: 'Co-op climbing against the clock. The water is rising!',
+  blurb: 'Climb together before the water gets you!',
   noResign: true,
+  coop: true,
   rules: [
     'You’re the pink box and the blue box, and your submarine is flooding! Climb deck by deck and get both of you into the airlock at the top before the water does.',
     'Three buttons: ◀ ▶ and JUMP (or the arrow keys and Space).',

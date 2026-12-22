@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#1c1426" />
   <title>Duo Arcade</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>" />
@@ -35,28 +35,32 @@
   <!-- Lobby -->
   <section class="screen" id="lobby" hidden>
     <div id="openRooms"></div>
-    <h2>Pick a game</h2>
-    <p class="muted">Start a game, then send your partner the room code — or they'll see it pop up right here.</p>
-    <div class="game-grid" id="gameGrid"></div>
-    <form class="join" id="joinForm">
-      <input id="joinCode" maxlength="4" placeholder="ROOM CODE" autocomplete="off" />
-      <button class="btn" type="submit">Join</button>
-    </form>
+    <div class="lobby-head">
+      <h2>Pick a game</h2>
+      <form class="join" id="joinForm">
+        <input id="joinCode" maxlength="4" placeholder="Got a code?" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        <button class="btn" type="submit">Join</button>
+      </form>
+    </div>
     <p class="error" id="lobbyError"></p>
+    <div class="tabs" id="modeTabs" role="tablist"></div>
+    <div id="gameGrid" role="tabpanel"></div>
   </section>
 
   <!-- Room -->
   <section class="screen" id="room" hidden>
     <div class="room-head">
-      <div>
-        <div class="room-title" id="roomTitle"></div>
-        <button class="code-chip" id="roomCode" title="Copy room code"></button>
-      </div>
+      <button class="btn ghost small head-ico" id="leaveBtn" aria-label="Leave the game">‹ <span>Leave</span></button>
+      <div class="room-title" id="roomTitle"></div>
       <div class="head-btns">
-        <button class="btn ghost small" id="rulesBtn">📖 Rules</button>
-        <button class="btn ghost small" id="wordsBtn" hidden>✏️ Our words</button>
-        <button class="btn ghost small" id="resignBtn" hidden>🏳️ Give up</button>
-        <button class="btn ghost small" id="leaveBtn">Leave</button>
+        <button class="btn ghost small head-ico" id="rulesBtn" aria-label="Rules">📖 <span>Rules</span></button>
+        <button class="btn ghost small head-ico" id="chatBtn" aria-label="Chat">💬<i class="badge" id="chatBadge" hidden></i></button>
+        <button class="btn ghost small head-ico" id="moreBtn" aria-label="More" aria-expanded="false">⋯</button>
+        <div class="head-more" id="headMore">
+          <button class="btn ghost small" id="roomCode"></button>
+          <button class="btn ghost small" id="wordsBtn" hidden>✏️ Our words</button>
+          <button class="btn ghost small" id="resignBtn" hidden>🏳️ Give up</button>
+        </div>
       </div>
     </div>
     <div class="scoreboard" id="scoreboard"></div>
@@ -67,8 +71,8 @@
         <div class="after" id="after"></div>
       </div>
       <aside class="chat" id="chat">
-        <button class="chat-toggle" id="chatToggle">💬 Chat <span class="badge" id="chatBadge" hidden></span></button>
         <div class="chat-panel">
+          <div class="chat-head"><b>💬 Chat</b><button class="x-btn" id="chatClose" aria-label="Close chat">✕</button></div>
           <div class="reactions" id="reactions"></div>
           <div class="messages" id="messages"></div>
           <form class="chat-form" id="chatForm">
@@ -84,7 +88,8 @@
     <div class="modal-box">
       <h2><span id="rulesTitle"></span><button class="x-btn" id="rulesClose" aria-label="Close">✕</button></h2>
       <ol id="rulesList"></ol>
-      <p class="muted small">In every game: “Give up” hands the round to your partner, and “Play again” starts a new round with the other player going first.</p>
+      <p class="muted small" id="rulesNote"></p>
+      <button class="btn primary" id="rulesPlay">Play this game</button>
     </div>
   </div>
 
@@ -109,6 +114,7 @@
   <div class="toast" id="toast"></div>
   <div class="float-layer" id="floatLayer"></div>
   <div class="conn" id="conn" hidden>Reconnecting…</div>
+  <div class="conn away" id="away" hidden></div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/games.js"></script>

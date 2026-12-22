@@ -21,8 +21,9 @@ function newMuseum(s, now) {
 
 module.exports = {
   title: 'Museum Heist',
-  blurb: 'Co-op stealth. Sneak in, grab the painting, carry it out together.',
+  blurb: 'Sneak in, then carry the painting out together.',
   noResign: true,
+  coop: true,
   rules: [
     'You’re the pink box and the blue box, the world’s smallest art thieves. Sneak through the museum to the painting on the far right, then carry it all the way back to your van.',
     'Three buttons: ◀ ▶ and JUMP (or the arrow keys and Space).',

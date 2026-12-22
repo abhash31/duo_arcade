@@ -48,7 +48,7 @@ const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/healthz', (_req, res) => res.send('ok'));
 app.get('/config', (_req, res) => res.json({ needsCode: !!ACCESS_CODE, games: Object.fromEntries(
-  Object.entries(GAMES).map(([id, g]) => [id, { title: g.title, blurb: g.blurb, rules: g.rules || [], custom: g.custom ? g.custom.help : null, noResign: !!g.noResign }]),
+  Object.entries(GAMES).map(([id, g]) => [id, { title: g.title, blurb: g.blurb, rules: g.rules || [], custom: g.custom ? g.custom.help : null, noResign: !!g.noResign, coop: !!g.coop }]),
 ) }));
 
 const server = http.createServer(app);

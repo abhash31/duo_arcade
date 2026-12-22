@@ -28,7 +28,8 @@
 
   function show(screen) {
     for (const s of ['welcome', 'lobby', 'room']) $(s).hidden = s !== screen;
-    if (screen !== 'room') document.body.classList.remove('tw-mode');
+    document.body.classList.toggle('in-room', screen === 'room');
+    if (screen !== 'room') { document.body.classList.remove('tw-mode'); $('away').hidden = true; setChatOpen(false); setMore(false); }
     $('meLabel').textContent = screen === 'welcome' ? '' : `Playing as ${store.name}`;
   }
 
@@ -91,7 +92,10 @@
       }
     });
 
-    socket.on('room:none', () => { current = null; show('lobby'); renderOpenRooms(); });
+    socket.on('room:none', () => { 
+      current = null; show('lobby'); renderOpenRooms();
+      if (history.state?.room) history.back(); // drop the entry that catches the back button
+    });
     socket.on('lobby:rooms', renderOpenRooms);
     socket.on('room:state', onState);
     socket.on('chat:history', (list) => { $('messages').innerHTML = ''; list.forEach((m) => addMessage(m, true)); });
@@ -110,13 +114,30 @@
     wordladder: '🪜', ludo: '🎯', emoji: '😜', pig: '🎲', quickdraw: '⚡', npat: '📝', tower: '🌟', prison: '🚔', tied: '🪢', lights: '🏮', flood: '🌊', worlds: '🌗', heist: '🖼️', kitchen: '🍳', drawtogether: '🖌️', wordduel: '🔤', scramble: '🔀', doodle: '🎨', rps: '✊', snakes: '🐍', reversi: '⚫', dots: '🔲', memory: '🧠', gomoku: '⚪',
   };
 
+  // How the lobby is sorted. Which side a game is on comes from the game itself (coop: true); this only sets the headings and order.
+  const GROUPS = {
+    coop: [['Adventures', ['tower', 'prison', 'tied', 'lights', 'flood', 'worlds', 'heist']], ['Cook & create', ['kitchen', 'drawtogether']]],
+    versus: [
+      ['Board games', ['connect4', 'tictactoe', 'ludo', 'snakes', 'checkers', 'battleship', 'reversi', 'dots', 'gomoku']],
+      ['Words & guessing', ['wordduel', 'scramble', 'wordladder', 'npat', 'bollywood', 'doodle', 'emoji']],
+      ['Quick fun', ['colorclash', 'memory', 'rps', 'pig', 'quickdraw']],
+    ],
+  };
+  const MODES = { coop: ['🤝 Co-op', 'Play as a team'], versus: ['⚔️ Versus', 'Head to head'] };
+  let mode = localStorage.getItem('duo.mode') === 'versus' ? 'versus' : 'coop';
+
   function showRules(gameId) {
     const g = config.games[gameId];
     if (!g) return;
     $('rulesTitle').textContent = `${ICONS[gameId] || ''} ${g.title} — how to play`;
     $('rulesList').innerHTML = (g.rules || []).map((r) => `<li>${esc(r)}</li>`).join('');
+    $('rulesNote').textContent = g.coop ? 'You’re a team in this one: you win or lose together.' : '“Give up” hands the round to your partner. “Play again” starts a new round with the other player going first.';
+    $('rulesPlay').hidden = !!current;
+    $('rulesPlay').dataset.play = gameId;
     $('rulesModal').hidden = false;
+    $('rulesModal').querySelector('.modal-box').scrollTop = 0;
   }
+  $('rulesPlay').addEventListener('click', (e) => { $('rulesModal').hidden = true; startRoom(e.currentTarget.dataset.play); });
   $('rulesClose').addEventListener('click', () => { $('rulesModal').hidden = true; });
   $('rulesModal').addEventListener('click', (e) => { if (e.target === $('rulesModal')) $('rulesModal').hidden = true; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('rulesModal').hidden = true; });
@@ -164,25 +185,43 @@
   $('wordsRestart').addEventListener('click', () => saveWords(true));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('wordsModal').hidden = true; });
 
-  function renderGameGrid() {
-    const grid = $('gameGrid');
-    grid.innerHTML = Object.entries(config.games).map(([id, g]) => `
-      <button class="game-card" data-game="${id}">
-        <span class="rules-link" role="button" tabindex="0" data-rules="${id}">📖 Rules</span>
-        <span class="icon">${ICONS[id] || '🎮'}</span>
-        <span class="g-title">${esc(g.title)}</span>
-        <span class="g-blurb">${esc(g.blurb)}</span>
-      </button>`).join('');
-    grid.querySelectorAll('.rules-link').forEach((r) => r.addEventListener('click', (e) => {
-      e.stopPropagation();
-      showRules(r.dataset.rules);
-    }));
-    grid.querySelectorAll('.game-card').forEach((b) => b.addEventListener('click', () => {
-      socket.emit('room:create', { game: b.dataset.game, name: store.name, custom: savedWords(b.dataset.game) }, (res) => {
-        if (res.error) $('lobbyError').textContent = res.error;
-      });
-    }));
+  function startRoom(game) {
+    if (!socket) return;
+    socket.emit('room:create', { game, name: store.name, custom: savedWords(game) }, (res) => {
+      if (res.error) $('lobbyError').textContent = res.error;
+    });
   }
+  function renderGameGrid() {
+    const ids = (m) => Object.keys(config.games).filter((id) => !!config.games[id].coop === (m === 'coop'));
+    $('modeTabs').innerHTML = Object.entries(MODES).map(([m, [title, sub]]) => `
+      <button class="tab" role="tab" data-mode="${m}" aria-selected="${m === mode}"><b>${title}</b><small>${sub} · ${ids(m).length} games</small></button>`).join('');
+    const mine = ids(mode); const listed = GROUPS[mode].flatMap(([, list]) => list);
+    const groups = [...GROUPS[mode], ['More games', mine.filter((id) => !listed.includes(id))]];
+    $('gameGrid').innerHTML = groups.map(([title, list]) => {
+      const cards = list.filter((id) => mine.includes(id)).map((id) => {
+        const g = config.games[id];
+        return `<div class="game-card">
+          <button class="g-play" data-game="${id}"><span class="icon">${ICONS[id] || '🎮'}</span><span class="g-title">${esc(g.title)}</span><span class="g-blurb">${esc(g.blurb)}</span></button>
+          <button class="rules-link" data-rules="${id}" aria-label="Rules for ${esc(g.title)}">📖</button></div>`;
+      }).join('');
+      return cards && `<h3 class="g-group">${title}</h3><div class="game-grid">${cards}</div>`;
+    }).join('');
+  }
+  $('modeTabs').addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-mode]');
+    if (!tab || tab.dataset.mode === mode) return;
+    mode = tab.dataset.mode;
+    localStorage.setItem('duo.mode', mode);
+    renderGameGrid();
+    document.querySelector(`[data-mode=${mode}]`).focus({ preventScroll: true });
+    const top = $('modeTabs').getBoundingClientRect().top + scrollY; // back to the start of the list if you had scrolled
+    if (scrollY > top) scrollTo(0, top);
+  });
+  $('gameGrid').addEventListener('click', (e) => {
+    const rules = e.target.closest('[data-rules]'); const play = e.target.closest('[data-game]');
+    if (rules) showRules(rules.dataset.rules);
+    else if (play) startRoom(play.dataset.game);
+  });
 
   let openList = [];
   function renderOpenRooms(list) {
@@ -213,15 +252,42 @@
   });
 
   // ---------- Room ----------
-  $('leaveBtn').addEventListener('click', () => {
-    if (current?.view && !current.view.over && !confirm('Leave this game?')) return;
+  function leave() {
+    if (current?.view && !current.view.over && !confirm('Leave this game?')) return false;
     socket.emit('room:leave');
     current = null;
-  });
+    return true;
+  }
+  $('leaveBtn').addEventListener('click', leave);
 
-  $('roomCode').addEventListener('click', async () => {
-    const url = `${location.origin}/?join=${current.code}`;
-    try { await navigator.clipboard.writeText(url); toast('Invite link copied!'); } catch { toast(`Room code: ${current.code}`); }
+  const inviteUrl = () => `${location.origin}/?join=${current.code}`;
+  async function copyInvite() {
+    try { await navigator.clipboard.writeText(inviteUrl()); toast('Invite link copied!'); } catch { toast(`Room code: ${current.code}`); }
+  }
+  async function sendInvite() { // the phone's own share sheet (WhatsApp, Messages…) if there is one
+    if (!navigator.share) return copyInvite();
+    try { await navigator.share({ title: 'Duo Arcade', text: `Come play ${current.title} with me!`, url: inviteUrl() }); } catch (e) { if (e.name !== 'AbortError') copyInvite(); }
+  }
+  $('roomCode').addEventListener('click', () => { setMore(false); copyInvite(); });
+
+  // The ⋯ menu (phones only; on wide screens its buttons are always visible)
+  function setMore(open) {
+    $('headMore').classList.toggle('open', open);
+    $('moreBtn').setAttribute('aria-expanded', open);
+  }
+  $('moreBtn').addEventListener('click', (e) => { e.stopPropagation(); setMore(!$('headMore').classList.contains('open')); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.head-btns')) setMore(false); });
+  for (const id of ['wordsBtn', 'resignBtn', 'chatBtn', 'rulesBtn']) $(id).addEventListener('click', () => setMore(false));
+
+  // The phone's back button closes whatever is open, then asks before leaving the game, instead of quitting the site.
+  addEventListener('popstate', () => {
+    if (!current) return;
+    const panel = ['rulesModal', 'wordsModal'].find((id) => !$(id).hidden);
+    if (panel) $(panel).hidden = true;
+    else if (chatOpen && !wide.matches) setChatOpen(false);
+    else if ($('headMore').classList.contains('open')) setMore(false);
+    else if (leave()) return;
+    history.pushState({ room: 1 }, '');
   });
 
   function act(action) {
@@ -236,12 +302,14 @@
   function onState(st) {
     const prevKey = current?.view ? `${current.code}:${current.game}:${current.round}` : null;
     current = st;
+    if ($('room').hidden) { scrollTo(0, 0); if (!history.state?.room) history.pushState({ room: 1 }, ''); }
     show('room');
     $('lobbyError').textContent = '';
     const ui = window.GAME_UI[st.game];
     const names = st.players.map((p) => p.name);
     const you = st.you;
     const opp = 1 - you;
+    const coop = !!config.games[st.game]?.coop;
     const ctx = {
       you, opp, names,
       oppName: names[opp] || 'your partner',
@@ -251,10 +319,13 @@
       fresh: prevKey !== `${st.code}:${st.game}:${st.round}`,
     };
 
-    $('roomTitle').textContent = `${ICONS[st.game] || ''} ${st.title}`;
+    $('roomTitle').innerHTML = `<span class="t-icon">${ICONS[st.game] || ''} </span>${esc(st.title)}`;
     $('wordsBtn').hidden = !config.games[st.game]?.custom;
     $('wordsBtn').textContent = st.custom ? `✏️ Our words (${st.custom.count})` : '✏️ Our words';
-    $('roomCode').textContent = `Room ${st.code} · copy invite`;
+    $('roomCode').textContent = `🔗 Copy invite (${st.code})`;
+    const gone = st.players[opp] && !st.players[opp].connected;
+    $('away').hidden = !gone;
+    if (gone) $('away').textContent = `${names[opp]} lost connection…`;
 
     $('scoreboard').innerHTML = [0, 1].map((i) => {
       const p = st.players[i];
@@ -262,9 +333,9 @@
       return `<div class="player p${i} ${turn ? 'turn' : ''}">
         <span class="dot ${p ? (p.connected ? 'on' : 'off') : 'wait'}"></span>
         <span class="pname">${p ? esc(p.name) : 'Waiting…'}${i === you ? ' (you)' : ''}</span>
-        <span class="pscore">${st.scores[i]}</span>
+        ${coop ? '' : `<span class="pscore">${st.scores[i]}</span>`}
       </div>`;
-    }).join('<span class="vs">vs</span>');
+    }).join(`<span class="vs">${coop ? '🤝' : 'vs'}</span>`);
 
     const game = $('game');
     document.body.classList.toggle('tw-mode', ['tower', 'prison', 'tied', 'lights', 'flood', 'worlds', 'heist', 'kitchen'].includes(st.game) && !!st.view); // full-screen layout on phones
@@ -272,8 +343,11 @@
       game.innerHTML = `<div class="waiting">
         <div class="pulse">💌</div>
         <p>Waiting for your partner to join…</p>
-        <p class="muted">Share room code <b class="big-code">${st.code}</b> or tap “copy invite” above.</p>
+        <button class="btn primary" id="inviteBtn">Send invite 💌</button>
+        <p class="muted">or tell them the room code <b class="big-code">${st.code}</b></p>
+        <p class="muted small">If they already have the site open, your game pops up on their screen.</p>
       </div><div id="roomInvites"></div>`;
+      $('inviteBtn').addEventListener('click', sendInvite);
       $('status').textContent = '';
       $('after').innerHTML = '';
       $('resignBtn').hidden = true;
@@ -349,10 +423,18 @@
   function setChatOpen(open) {
     chatOpen = open;
     $('chat').classList.toggle('open', open);
-    if (open) { unread = 0; $('chatBadge').hidden = true; }
+    if (open) { $('toast').classList.remove('show'); unread = 0; $('chatBadge').hidden = true; $('messages').scrollTop = $('messages').scrollHeight; }
   }
-  setChatOpen(chatOpen);
-  $('chatToggle').addEventListener('click', () => setChatOpen(!chatOpen));
+  $('chatBtn').addEventListener('click', () => setChatOpen(!chatOpen));
+  $('chatClose').addEventListener('click', () => setChatOpen(false));
+  $('chat').addEventListener('click', (e) => { if (e.target === $('chat')) setChatOpen(false); }); // tap outside the panel
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setChatOpen(false); setMore(false); } });
+  // Keep the chat box above the on-screen keyboard (iPhones draw the keyboard over the page).
+  const vv = window.visualViewport;
+  if (vv) {
+    const place = () => { const st = document.documentElement.style; st.setProperty('--vh', `${vv.height}px`); st.setProperty('--vt', `${vv.offsetTop}px`); };
+    vv.addEventListener('resize', place); vv.addEventListener('scroll', place); place();
+  }
 
   $('chatForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -374,7 +456,7 @@
       div.className = `msg ${mine ? 'mine' : 'theirs'}`;
       div.innerHTML = `${mine ? '' : `<span class="who">${esc(who)}</span>`}${esc(m.text)}`;
       if (!mine && !quiet) {
-        if (!chatOpen && !wide.matches) { unread += 1; $('chatBadge').textContent = unread; $('chatBadge').hidden = false; }
+        if (!chatOpen && !wide.matches) { unread += 1; $('chatBadge').textContent = unread; $('chatBadge').hidden = false; toast(`${who}: ${m.text.length > 60 ? `${m.text.slice(0, 60)}…` : m.text}`); }
         if (document.hidden) nudge();
       }
     }

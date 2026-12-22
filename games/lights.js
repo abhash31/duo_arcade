@@ -21,8 +21,9 @@ function newCave(s) {
 
 module.exports = {
   title: 'Lights Out',
-  blurb: 'Co-op cave platformer. One lantern, two boxes, endless dark.',
+  blurb: 'A dark cave, and one lantern to share.',
   noResign: true,
+  coop: true,
   rules: [
     'You’re the pink box and the blue box, lost in a pitch-black cave with a single lantern. Reach the exit door on the far right together.',
     'Three buttons: ◀ ▶ and JUMP (or the arrow keys and Space).',

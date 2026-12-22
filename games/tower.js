@@ -16,8 +16,9 @@ function startStage(s) {
 
 module.exports = {
   title: 'Starlight Climb',
-  blurb: 'Co-op puzzle platformer. Two boxes, one tower, new stages every time.',
+  blurb: 'Solve a tower of puzzles as two little boxes.',
   noResign: true,
+  coop: true,
   rules: [
     'You’re on the same team! One of you is the pink box, the other is the blue box. Climb the tower and stand in the star door at the top together to finish the stage.',
     'Just three buttons: ◀ left, ▶ right and JUMP. On a keyboard use the arrow keys (or A, D and Space).',

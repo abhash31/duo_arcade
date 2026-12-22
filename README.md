@@ -2,7 +2,7 @@
 
 A private little game portal for two. Open it on two different browsers/phones, anywhere in the world, and play live.
 
-**Games (30):**
+**Games (30)**, sorted in the lobby under **🤝 Co-op** (you’re a team) and **⚔️ Versus** (head to head):
 - **Word games:** Word Conversion (WALK → TALK → … → CAKE, one letter at a time) · Word Duel (shared 5-letter word hunt) · Word Scramble (race to unjumble) · Guess the Bollywood Movie · Doodle & Guess (one draws live, one guesses)
 - **Just for us:** Name Place Animal Thing (one letter, 60 seconds, STOP!) · Emoji Charades (describe a movie in emojis only) · Draw Together (one shared canvas, save your art)
 - **Co-op:** Starlight Climb (a puzzle platformer for a pink box and a blue box, with a new random stage every time) · Prison Break (co-op stealth: dodge guards, lasers and searchlights in endless random prisons) · Tied Together (two boxes on one rope climb a random mountain that never ends) · Lights Out (share one lantern through endless random caves) · Flood Escape (climb a flooding submarine before the water catches you) · Two Worlds (one tower, two realities: describe what you see to open each other’s doors) · Museum Heist (sneak in, then carry a one-of-a-kind painting out together) · Tiny Kitchen (one chops, one cooks, and everything goes over the counter)
@@ -11,9 +11,9 @@ A private little game portal for two. Open it on two different browsers/phones, 
 
 **✏️ Our words:** in Word Duel, Word Scramble and Doodle & Guess you can type your own comma-separated words, and in Name Place Animal Thing your own categories (like Movie, Food, Song). Use only yours, or mix them with the built-in ones. Your partner only sees how many you added, so you can set a surprise list. Your browser remembers the list for next time.
 
-Every game has a **📖 Rules** page (on its lobby card and inside the game) and a **🏳️ Give up** button.
+Every game has a **📖 Rules** page (on its lobby card and inside the game). Versus games also have a **🏳️ Give up** button (on phones, in the ⋯ menu).
 
-**Extras:** live chat (on phones it stays tucked away until you tap 💬 Chat), emoji reactions that float across both screens, a running score per room, "Your turn!" tab alert, automatic reconnect if a phone locks or the Wi-Fi blips, and a "Play again" button that swaps who goes first.
+**Extras:** live chat (on phones it stays tucked away until you tap 💬), emoji reactions that float across both screens, a running score per room, "Your turn!" tab alert, automatic reconnect if a phone locks or the Wi-Fi blips, and a "Play again" button that swaps who goes first.
 
 ## How to play together
 

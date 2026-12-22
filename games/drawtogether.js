@@ -4,8 +4,9 @@ const MAX_STROKES = 3000;
 
 module.exports = {
   title: 'Draw Together',
-  blurb: 'One canvas, two artists, live. Save your masterpiece.',
+  blurb: 'One canvas, two artists. Save your masterpiece.',
   noResign: true,
+  coop: true,
   rules: [
     'A shared canvas — you can both draw at the same time and see each other’s lines appear live.',
     'Pick a colour and pen size. White works as an eraser.',

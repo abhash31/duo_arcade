@@ -13,8 +13,9 @@ function newMountain(s) {
 
 module.exports = {
   title: 'Tied Together',
-  blurb: 'Co-op climbing on one rope. Boost, dangle, swing. The mountain never ends.',
+  blurb: 'One rope, two climbers, an endless mountain.',
   noResign: true,
+  coop: true,
   rules: [
     'You’re the pink box and the blue box, tied together with one stretchy rope, climbing a mountain that never ends. Every part of it is randomly generated.',
     'Three buttons: ◀ ▶ and JUMP (or the arrow keys and Space).',

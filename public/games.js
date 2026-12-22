@@ -288,7 +288,7 @@
         return `<span class="bs-tag ${sunk ? 'gone' : ''}">${s.name} (${s.size})</span>`;
       }).join('');
 
-      el.innerHTML = `<div class="bs">
+      el.innerHTML = `<div class="bs ${v.phase === 'battle' ? 'battle' : ''}">
         ${v.phase === 'placing' ? `<div class="waiting small"><p>Fleet ready ⚓ Waiting for ${name(ctx, ctx.opp)} to place their ships…</p></div>` : ''}
         <div class="bs-boards">${v.phase === 'battle' ? target : ''}${mine}</div>
         ${v.phase === 'battle' ? `<div class="bs-fleet"><span class="muted">Their ships:</span> ${fleetList}</div>` : ''}
@@ -495,19 +495,28 @@
   };
 
   // ------------------------------------------------------------ Five in a Row
+  let gmSpot = null; // on phones: where your stone would go. The squares are small, so you confirm first.
   const gomoku = {
     render(el, v, ctx) {
+      const careful = window.matchMedia('(max-width: 899px), (pointer: coarse)').matches;
       const N = v.board.length;
       const canPlay = !v.over && v.turn === ctx.you;
       const win = new Set((v.line || []).map(([r, c]) => `${r},${c}`));
+      if (!canPlay || (gmSpot && v.board[gmSpot[0]][gmSpot[1]] !== null)) gmSpot = null;
       let html = `<div class="gm-board" style="--N:${N}">`;
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         const p = v.board[r][c];
-        html += `<button class="gm-pt" data-r="${r}" data-c="${c}" ${canPlay && p === null ? '' : 'disabled'}>${p === null ? ''
+        html += `<button class="gm-pt" data-r="${r}" data-c="${c}" ${canPlay && p === null ? '' : 'disabled'}>${p === null ? (same(gmSpot, [r, c]) ? `<span class="gm-stone ghost p${ctx.you}"></span>` : '')
           : `<span class="gm-stone p${p} ${same(v.last, [r, c]) ? 'last' : ''} ${win.has(`${r},${c}`) ? 'win' : ''}"></span>`}</button>`;
       }
-      el.innerHTML = `${html}</div>`;
-      el.querySelectorAll('.gm-pt:not(:disabled)').forEach((b) => b.addEventListener('click', () => ctx.act({ r: +b.dataset.r, c: +b.dataset.c })));
+      const place = () => { const [r, c] = gmSpot; gmSpot = null; ctx.act({ r, c }); };
+      el.innerHTML = `${html}</div>${careful && canPlay ? `<div class="gm-ok"><button class="btn primary" ${gmSpot ? '' : 'disabled'}>${gmSpot ? 'Place it here ✓' : 'Tap a spot on the board'}</button></div>` : ''}`;
+      el.querySelector('.gm-ok button')?.addEventListener('click', place);
+      el.querySelectorAll('.gm-pt:not(:disabled)').forEach((b) => b.addEventListener('click', () => {
+        const spot = [+b.dataset.r, +b.dataset.c]; const again = same(gmSpot, spot);
+        gmSpot = spot;
+        if (!careful || again) place(); else this.render(el, v, ctx);
+      }));
     },
     status(v, ctx) {
       if (v.over) return overText(v, ctx);
@@ -576,7 +585,7 @@
         if (k === '-') return '<button class="kb-key wide" data-k="BACK">⌫</button>';
         return `<button class="kb-key ${best[k] || ''}" data-k="${k}">${k}</button>`;
       }).join('')}</div>`).join('');
-      el.innerHTML = `<div class="wd" style="--len:${v.len}">
+      el.innerHTML = `<div class="wd" style="--len:${v.len};--rows:${v.max}">
         ${v.answer ? `<p class="center wd-answer">The word was <b>${esc(v.answer)}</b></p>` : ''}
         <div class="wd-board">${rows}</div>
         <div class="kb ${myTurn ? '' : 'off'}">${kb}</div>

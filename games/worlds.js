@@ -19,8 +19,9 @@ function loseHeart(s) {
 
 module.exports = {
   title: 'Two Worlds',
-  blurb: 'Co-op platformer. Same place, two realities. Talk or get stuck!',
+  blurb: 'One tower, two realities. Talk or get stuck!',
   noResign: true,
+  coop: true,
   rules: [
     'You’re climbing the same tower in two different worlds. Pink lives in the ☀️ sun world, blue in the 🌙 moon world. You see your partner only as a ghost, and you can’t see their walls, pits or buttons.',
     'So talk! Tell each other what you see. A call or the chat is part of the game.',

@@ -21,8 +21,9 @@ function newLevel(s, now) {
 
 module.exports = {
   title: 'Prison Break',
-  blurb: 'Co-op stealth platformer. Two boxes, one escape plan, endless prisons.',
+  blurb: 'Sneak past guards and lasers to freedom.',
   noResign: true,
+  coop: true,
   rules: [
     'You’re cellmates and you’re getting out tonight! One of you is the pink box, the other the blue box. Same three buttons: ◀ ▶ and JUMP (or the arrow keys and Space).',
     'To escape a level: find the pink keycard and the blue keycard (each of you can only take your own colour), then both reach the getaway hatch at the top. It stays locked until you have both cards.',
