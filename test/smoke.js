@@ -196,6 +196,20 @@ async function act(s, action) {
   assert.strictEqual(liveGot && liveGot.id, 'x1', 'live stroke relayed');
   console.log('✓ live drawing relay');
 
+  // ---- Starlight Climb: positions reach the partner, both in the door = next stage
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'tower', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  const { seed } = a.latest.view;
+  assert.strictEqual(seed, b.latest.view.seed, 'same stage for both');
+  liveGot = null;
+  a.emit('game:live', { p: [3, 1, 1], seed }); await wait(80);
+  assert.deepStrictEqual(liveGot && liveGot.p, [3, 1, 1], 'position relayed');
+  await act(a, { type: 'door', on: true, seed }); await act(b, { type: 'door', on: true, seed });
+  assert.strictEqual(b.latest.view.stage, 2); assert.notStrictEqual(b.latest.view.seed, seed);
+  assert.deepStrictEqual(b.latest.scores, [0, 0], 'co-op: no points against each other');
+  console.log('✓ starlight climb (live positions, next stage)');
+
   // ---- Reconnect keeps you in the room
   const id = 'test-r-' + Date.now();
   const r1 = client(id);

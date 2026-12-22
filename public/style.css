@@ -530,3 +530,41 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---------- Draw Together ---------- */
 .dt .dd-canvas { cursor: crosshair; }
+
+/* ---------- Starlight Climb ---------- */
+.tw-mode { --p0: #ff7eb6; --p1: #4da3ff; }
+.tw { max-width: min(460px, calc((100vh - 330px) * 14 / 19)); min-width: 280px; margin: 0 auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tw-hud { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-bottom: 6px; white-space: nowrap; }
+.tw-hearts { flex: 1; letter-spacing: -1px; font-size: 13px; }
+.tw-skip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+.tw-skip.on { border-color: var(--good); color: var(--good); }
+.tw-view { position: relative; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 26px #0009; }
+.tw-canvas { display: block; width: 100%; aspect-ratio: 14 / 19; }
+.tw-banner { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: 34px; font-weight: 900; text-shadow: 0 2px 12px #000; opacity: 0; pointer-events: none; }
+.tw-banner.show { animation: twBanner 1.8s ease-out; }
+@keyframes twBanner { 0% { opacity: 0; transform: scale(.7); } 20%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-20px); } }
+.tw-over { position: absolute; inset: 0; background: #0e1236e0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+.tw-tip { margin: 6px 0; min-height: 2.6em; font-size: 13px; line-height: 1.3; text-align: center; color: var(--muted); }
+.tw-pad { display: flex; justify-content: space-between; gap: 14px; }
+.tw-dir { display: flex; gap: 8px; flex: 1.35; touch-action: none; cursor: pointer; }
+.tw-btn { flex: 1; height: 76px; display: grid; place-items: center; border-radius: 18px; background: var(--panel); border: 2px solid var(--line); font-size: 24px; font-weight: 900; touch-action: none; }
+.tw-dir .tw-btn { pointer-events: none; }
+.tw-jump { font-size: 19px; cursor: pointer; background: linear-gradient(135deg, #ff7eb6, #4da3ff); border-color: transparent; color: #140d22; }
+.tw-btn.on { filter: brightness(1.35); transform: scale(.96); }
+.tw-mode .after { display: none; }
+
+@media (max-width: 899px) {
+  /* On phones the game takes the whole screen: a slim top row, the tower, then the three buttons. */
+  .tw-mode { overflow: hidden; overscroll-behavior: none; }
+  .tw-mode .topbar, .tw-mode .scoreboard, .tw-mode .status, .tw-mode .room-head > div:first-child { display: none; }
+  .tw-mode .screen#room { padding: 6px 10px 0; }
+  .tw-mode .room-head { justify-content: flex-start; min-height: 36px; margin-bottom: 4px; }
+  .tw-mode .chat { top: 6px; bottom: auto; padding: 0 10px; pointer-events: none; }
+  .tw-mode .chat > * { pointer-events: auto; }
+  .tw-mode .chat-toggle { padding: 6px 12px; box-shadow: none; font-size: 14px; }
+  .tw { max-width: min(460px, calc((100vh - 212px) * 14 / 19)); max-width: min(460px, calc((100dvh - 212px) * 14 / 19)); }
+  .tw-tip { font-size: 12px; margin: 4px 0; }
+}
+.tw-keys { display: none; text-align: center; font-size: 13px; color: var(--muted); margin: 4px 0; }
+.tw-keys b { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; color: var(--text); }
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) { .tw-pad { display: none; } .tw-keys { display: block; } }

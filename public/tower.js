@@ -1,0 +1,273 @@
+/* Starlight Climb — screen, controls and partner syncing. Physics and stages live in tower-engine.js. */
+(() => {
+  const E = window.TowerEngine;
+  const { W, H, SIZE } = E;
+  const esc = (s) => window.esc(s);
+  const COLOR = ['#ff7eb6', '#4da3ff']; const STAR = '#ffd84d';
+  const TICK = 1 / 60;
+  const T = { v: null, ctx: null, L: null, seed: null, me: null, mate: null, input: { left: false, right: false, jump: false } };
+  const colorOf = (who) => (who === null || who === undefined ? '#e9e2ff' : COLOR[who]);
+
+  function loadStage(v) {
+    T.seed = v.seed;
+    T.L = E.build(v.seed, v.stage);
+    const { you, opp } = T.ctx;
+    T.me = E.newPlayer(T.L.starts[you]);
+    const s = T.L.starts[opp];
+    T.mate = { x: s.x, y: s.y, tx: s.x, ty: s.y, ground: true };
+    T.lifts = T.L.lifts.map((l) => l.y0);
+    T.floor = 0; T.tipFloor = -1; T.inDoor = false; T.sent = new Set(); T.boom = null; T.acc = 0; T.active = new Set(); T.input.jump = false;
+    banner(`Stage ${v.stage}`);
+  }
+  function banner(text) {
+    const b = document.querySelector('.tw-banner');
+    if (!b) return;
+    b.textContent = text; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+  }
+  const once = (key, action) => { if (!T.sent.has(key)) { T.sent.add(key); T.ctx.act({ ...action, seed: T.seed }); } };
+
+  // ---------------------------------------------------------------- One physics tick
+  function tick() {
+    const { L, me, mate, ctx, v } = T;
+    // Smooth the partner towards their last reported position.
+    const mx = mate.x; const k = Math.hypot(mate.tx - mate.x, mate.ty - mate.y) > 3 ? 1 : 0.35;
+    mate.x += (mate.tx - mate.x) * k; mate.y += (mate.ty - mate.y) * k;
+
+    const active = new Set(v.latched);
+    const mateAt = { x: mate.tx, y: mate.ty, ground: mate.ground };
+    for (const p of L.plates) if (E.pressing(me, ctx.you, p) || E.pressing(mateAt, ctx.opp, p)) active.add(p.id);
+    T.active = active;
+    T.lifts = E.moveLifts(L, T.lifts, active, TICK);
+
+    if (T.boom) { // just hit spikes: short pause, then back to the start of the stage
+      T.boom.t -= TICK;
+      if (T.boom.t <= 0) { T.boom = null; T.me = E.newPlayer(L.starts[ctx.you]); T.floor = 0; T.tipFloor = -1; }
+      return;
+    }
+    const dir = (T.input.right ? 1 : 0) - (T.input.left ? 1 : 0);
+    E.step(L, me, ctx.you, { dir, jump: T.input.jump }, TICK, { active, lifts: T.lifts, partner: mate, partnerDx: mate.x - mx });
+    T.input.jump = false;
+    if (me.dead) {
+      T.boom = { t: 0.6, x: me.x, y: me.y };
+      T.inDoor = false;
+      release(); // press again after coming back, so a held button can't cost a second heart
+      ctx.act({ type: 'die', seed: T.seed });
+      if (navigator.vibrate) navigator.vibrate(80);
+      return;
+    }
+    if (me.ground) {
+      L.floors.forEach((f, i) => { if (me.y >= f - 0.05 && i > T.floor) T.floor = i; });
+      for (const b of L.buttons) if (!v.latched.includes(b.id) && E.touchingButton(me, b)) once(b.id, { type: 'switch', id: b.id });
+    }
+    if (T.tipFloor !== T.floor) {
+      T.tipFloor = T.floor;
+      const tip = document.querySelector('.tw-tip');
+      if (tip) tip.textContent = `💡 ${L.tips[T.floor]}`;
+    }
+    L.stars.forEach((s, i) => { if (!v.taken.includes(i) && E.touchingStar(me, ctx.you, s)) once(`star${i}`, { type: 'star', k: i }); });
+    const at = E.inDoor(me, L);
+    if (at !== T.inDoor) { T.inDoor = at; ctx.act({ type: 'door', on: at, seed: T.seed }); }
+  }
+
+  let lastSend = 0; let lastMsg = '';
+  function sendPos(now) {
+    if (now - lastSend < 45) return;
+    const m = T.me;
+    const p = [Math.round(m.x * 1000) / 1000, Math.round(m.y * 1000) / 1000, m.ground ? 1 : 0];
+    const msg = p.join();
+    if (msg === lastMsg && now - lastSend < 400) return; // standing still: just a slow heartbeat
+    lastMsg = msg; lastSend = now;
+    T.ctx.live({ p, seed: T.seed });
+  }
+
+  // ---------------------------------------------------------------- Drawing
+  function draw(canvas, now) {
+    const g = canvas.getContext('2d');
+    const { L, me, mate, ctx, v } = T;
+    const px = Math.max(1, Math.round(canvas.clientWidth * Math.min(2, window.devicePixelRatio || 1)));
+    if (canvas.width !== px) { canvas.width = px; canvas.height = Math.round((px * H) / W); }
+    const u = canvas.width / W; const t = now / 1000;
+    const X = (x) => x * u; const Y = (y) => (H - y) * u;
+    const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(x), Y(y + h), w * u, h * u); };
+    const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(X(x), Y(y + h), w * u, h * u, r * u); };
+    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
+
+    const sky = g.createLinearGradient(0, 0, 0, canvas.height);
+    sky.addColorStop(0, '#0e1236'); sky.addColorStop(0.6, '#2a1d55'); sky.addColorStop(1, '#4a2660');
+    g.fillStyle = sky; g.fillRect(0, 0, canvas.width, canvas.height);
+    const r = E.rng(L.seed); // twinkling background, different for each stage
+    for (let i = 0; i < 45; i++) {
+      const a = 0.25 + 0.25 * Math.sin(t * (0.5 + r()) + i);
+      g.fillStyle = `rgba(255,255,255,${a})`; g.fillRect(X(1 + r() * 12), Y(1 + r() * 17), u * 0.07, u * 0.07);
+    }
+
+    // Star door
+    const d = L.door;
+    g.save(); g.shadowColor = STAR; g.shadowBlur = u * (0.5 + 0.2 * Math.sin(t * 3));
+    round(d.x + 0.2, d.y, d.w - 0.4, d.h, 0.7); g.fillStyle = '#ffd84d33'; g.fill(); g.strokeStyle = STAR; g.lineWidth = u * 0.1; g.stroke(); g.restore();
+    text('★', d.x + d.w / 2, d.y + 1.85, 0.7, STAR);
+    [0, 1].forEach((p) => { g.globalAlpha = v.door[p] ? 1 : 0.25; box(d.x + 0.5 + p * 0.6, d.y + 0.95, 0.4, 0.4, COLOR[p]); g.globalAlpha = 1; });
+
+    for (const s of L.solids) { box(s.x, s.y, s.w, s.h, '#5b4a8a'); box(s.x, s.y + s.h - 0.12, s.w, 0.12, '#8d78c9'); }
+    for (const s of L.spikes) {
+      g.fillStyle = '#ff5c5c';
+      const n = Math.round(s.w * 2); const w = s.w / n;
+      for (let i = 0; i < n; i++) { g.beginPath(); g.moveTo(X(s.x + i * w), Y(s.y)); g.lineTo(X(s.x + (i + 0.5) * w), Y(s.y + 0.45)); g.lineTo(X(s.x + (i + 1) * w), Y(s.y)); g.fill(); }
+    }
+    for (const s of L.slabs) {
+      const on = !s.need || T.active.has(s.need);
+      const c = colorOf(s.who);
+      if (s.trust && s.who === ctx.you) { // you can't tell which of your own are real
+        g.globalAlpha = 0.55; round(s.x, s.y - 0.28, s.w, 0.28, 0.1); g.fillStyle = c; g.fill(); g.globalAlpha = 1;
+        text('?', s.x + s.w / 2, s.y - 0.13, 0.32, '#fff');
+      } else if (s.trust) { // your partner's: you can
+        const cx = s.x + s.w / 2;
+        text(s.fake ? '✗' : '✓', cx + (s.who ? 0.25 : -0.25), s.y + 0.22, 0.42, s.fake ? '#8a7fa8' : c);
+      } else {
+        g.globalAlpha = on ? 1 : 0.3;
+        round(s.x, s.y - 0.25, s.w, 0.25, 0.1);
+        if (on) { g.fillStyle = c; g.fill(); } else { g.setLineDash([u * 0.2, u * 0.15]); g.strokeStyle = c; g.lineWidth = u * 0.05; g.stroke(); g.setLineDash([]); }
+        g.globalAlpha = 1;
+      }
+    }
+    L.lifts.forEach((l, i) => {
+      g.strokeStyle = '#ffffff22'; g.lineWidth = u * 0.06; g.setLineDash([u * 0.15, u * 0.15]);
+      g.beginPath(); g.moveTo(X(l.x + l.w / 2), Y(l.y0)); g.lineTo(X(l.x + l.w / 2), Y(l.y1)); g.stroke(); g.setLineDash([]);
+      round(l.x, T.lifts[i] - 0.2, l.w, 0.25, 0.1); g.fillStyle = '#5ee0a0'; g.fill();
+    });
+    for (const q of L.gates) {
+      const open = T.active.has(q.id);
+      g.globalAlpha = open ? 0.15 : 1;
+      for (let i = 0; i < 3; i++) box(q.x + 0.05 + i * 0.2, q.y, 0.1, q.h, '#ffb84d');
+      for (let i = 0; i < 5; i++) box(q.x, q.y + 0.4 + i, q.w, 0.12, '#ffb84d');
+      g.globalAlpha = 1;
+    }
+    for (const p of L.plates) {
+      const down = T.active.has(p.id);
+      round(p.x, p.y, p.w, down ? 0.08 : 0.18, 0.06); g.fillStyle = p.who === null ? '#fff' : COLOR[p.who]; g.fill();
+    }
+    for (const b of L.buttons) {
+      const down = v.latched.includes(b.id);
+      box(b.x, b.y, b.w, 0.08, '#fff'); round(b.x + 0.12, b.y, b.w - 0.24, down ? 0.12 : 0.34, 0.1); g.fillStyle = down ? '#5ee0a0' : '#ff5c5c'; g.fill();
+    }
+    L.stars.forEach((s, i) => {
+      if (v.taken.includes(i)) return;
+      g.save(); g.shadowColor = '#fff'; g.shadowBlur = u * 0.3;
+      text('★', s.x, s.y + 0.08 * Math.sin(t * 3 + i), 0.75, s.who === null ? STAR : COLOR[s.who]); g.restore();
+    });
+
+    const boxy = (p, who, blink) => {
+      round(p.x, p.y, SIZE, SIZE, 0.14); g.fillStyle = COLOR[who]; g.fill();
+      g.strokeStyle = who === ctx.you ? '#fff' : '#ffffff55'; g.lineWidth = u * 0.06; g.stroke();
+      const look = blink * 0.08;
+      box(p.x + 0.2 + look, p.y + 0.42, 0.1, 0.16, '#1c1426'); box(p.x + 0.5 + look, p.y + 0.42, 0.1, 0.16, '#1c1426');
+    };
+    boxy(mate, ctx.opp, Math.sign(Math.round((mate.tx - mate.x) * 20)));
+    if (T.boom) {
+      g.globalAlpha = Math.max(0, T.boom.t / 0.6);
+      for (let i = 0; i < 8; i++) { const q = (0.6 - T.boom.t) * 3; box(T.boom.x + 0.3 + Math.cos(i * 0.785) * q, T.boom.y + 0.3 + Math.sin(i * 0.785) * q, 0.2, 0.2, COLOR[ctx.you]); }
+      g.globalAlpha = 1;
+    } else {
+      boxy(me, ctx.you, Math.sign(me.vx));
+      text('▼', me.x + SIZE / 2, me.y + 1.15 + 0.06 * Math.sin(t * 5), 0.28, '#fff');
+    }
+  }
+
+  // ---------------------------------------------------------------- Loop
+  let running = false; let last = 0;
+  function frame(now) {
+    const canvas = document.querySelector('.tw-canvas');
+    if (!canvas) { running = false; return; } // left the game
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (T.v && !T.v.over) {
+      T.acc += dt;
+      while (T.acc >= TICK) { T.acc -= TICK; tick(); }
+      sendPos(now);
+    }
+    if (T.L) draw(canvas, now);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------------------------------------------------------------- Controls
+  const release = () => { T.input.left = false; T.input.right = false; paintPad(); };
+  function paintPad() {
+    document.querySelector('.tw-left')?.classList.toggle('on', T.input.left);
+    document.querySelector('.tw-right')?.classList.toggle('on', T.input.right);
+  }
+  const KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'jump', w: 'jump', W: 'jump', ' ': 'jump' };
+  const typing = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  document.addEventListener('keydown', (e) => {
+    const k = KEYS[e.key];
+    if (!k || !document.querySelector('.tw') || typing() || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    if (k === 'jump') { if (!e.repeat) T.input.jump = true; } else { T.input[k] = true; paintPad(); }
+  });
+  document.addEventListener('keyup', (e) => { const k = KEYS[e.key]; if (k && k !== 'jump') { T.input[k] = false; paintPad(); } });
+  window.addEventListener('blur', release);
+  document.addEventListener('visibilitychange', release);
+
+  function wire(el) {
+    // Left and right are one touch area, so a thumb can slide between them.
+    const pad = el.querySelector('.tw-dir'); let id = null;
+    const steer = (e) => {
+      const r = pad.getBoundingClientRect(); const right = e.clientX > r.left + r.width / 2;
+      T.input.left = !right; T.input.right = right; paintPad();
+    };
+    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch { /* fine */ } steer(e); });
+    pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) steer(e); });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, (e) => { if (e.pointerId === id) { id = null; release(); } });
+    const jump = el.querySelector('.tw-jump');
+    jump.addEventListener('pointerdown', (e) => { e.preventDefault(); T.input.jump = true; jump.classList.add('on'); });
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) jump.addEventListener(n, () => jump.classList.remove('on'));
+    el.querySelector('.tw').addEventListener('contextmenu', (e) => e.preventDefault());
+    el.querySelector('.tw-skip').addEventListener('click', (e) => { e.currentTarget.blur(); T.ctx.act({ type: 'skip', seed: T.seed }); });
+    el.querySelector('.tw-again').addEventListener('click', () => document.getElementById('rematchBtn')?.click());
+  }
+
+  function best(v) {
+    let b = 0;
+    try { b = Number(localStorage.getItem('duo.tower.best')) || 0; if (v.stage > b) { b = v.stage; localStorage.setItem('duo.tower.best', b); } } catch { /* private mode */ }
+    return b;
+  }
+
+  window.GAME_UI.tower = {
+    live(data) {
+      if (!T.mate || !data || data.seed !== T.seed || !Array.isArray(data.p)) return;
+      [T.mate.tx, T.mate.ty] = data.p; T.mate.ground = !!data.p[2];
+    },
+    render(el, v, ctx) {
+      T.v = v; T.ctx = ctx;
+      if (ctx.fresh || !el.querySelector('.tw')) {
+        T.seed = null;
+        el.innerHTML = `<div class="tw">
+          <div class="tw-hud"><b class="tw-stage"></b><span class="tw-hearts"></span><span class="tw-stars"></span>
+            <button class="tw-skip" title="Ask for a different stage"></button></div>
+          <div class="tw-view"><canvas class="tw-canvas"></canvas><div class="tw-banner"></div>
+            <div class="tw-over" hidden><h2>What a climb! 🌟</h2><p></p><button class="btn primary tw-again">Climb again ↻</button></div></div>
+          <p class="tw-tip"></p>
+          <div class="tw-pad"><div class="tw-dir"><div class="tw-btn tw-left">◀</div><div class="tw-btn tw-right">▶</div></div><div class="tw-btn tw-jump">JUMP</div></div>
+          <p class="tw-keys">Move with <b>←</b> <b>→</b> and jump with <b>↑</b> or <b>Space</b></p>
+        </div>`;
+        wire(el);
+      }
+      if (T.seed !== v.seed) loadStage(v);
+      // A death resets the switches, so they can be pressed (and reported) again.
+      for (const b of T.L.buttons) if (!v.latched.includes(b.id)) T.sent.delete(b.id);
+      const top = best(v);
+      el.querySelector('.tw-stage').textContent = `Stage ${v.stage}`;
+      el.querySelector('.tw-hearts').textContent = '❤️'.repeat(Math.max(0, v.hearts)) + '🖤'.repeat(v.maxHearts - Math.max(0, v.hearts));
+      el.querySelector('.tw-stars').textContent = `⭐ ${v.stars}`;
+      const skip = el.querySelector('.tw-skip');
+      skip.textContent = v.skip[ctx.you] ? '🔀 1/2' : v.skip[ctx.opp] ? '🔀 1/2 — agree?' : '🔀';
+      skip.classList.toggle('on', v.skip[ctx.opp] && !v.skip[ctx.you]);
+      const over = el.querySelector('.tw-over');
+      over.hidden = !v.over;
+      over.querySelector('p').innerHTML = `You and ${esc(ctx.oppName)} reached <b>stage ${v.stage}</b> with <b>${v.stars}</b> star${v.stars === 1 ? '' : 's'}.<br>Best on this device: stage ${top}`;
+      if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+    },
+    status(v, ctx) {
+      if (v.over) return `Out of hearts — you reached stage ${v.stage} together 💫`;
+      return `You’re the <b style="color:${COLOR[ctx.you]}">${ctx.you ? 'blue' : 'pink'}</b> box — reach the star door together`;
+    },
+  };
+})();

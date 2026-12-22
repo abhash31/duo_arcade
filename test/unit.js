@@ -4,7 +4,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -387,6 +387,42 @@ console.log('✓ every game has rules');
   const dg = G('doodle'); const d = dg.create(0, 0);
   assert(!dg.liveOk(d, 0), 'doodle: no live strokes while choosing');
   console.log('✓ draw together');
+}
+
+// ---------- Starlight Climb
+{
+  const Tw = G('tower');
+  const E = require('../public/tower-engine');
+  const { solve } = require('./tower-solver');
+  assert.strictEqual(JSON.stringify(E.build(42, 3)), JSON.stringify(E.build(42, 3)), 'both browsers build the same stage');
+  assert.notStrictEqual(JSON.stringify(E.build(42, 3)), JSON.stringify(E.build(43, 3)), 'different seeds differ');
+  // Random stages, played by a solver with the real physics (more: node test/tower-solver.js 75).
+  for (let i = 0; i < 12; i++) {
+    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + (i % 4));
+    const r = solve(L);
+    const tag = `seed ${L.seed} stage ${L.stage} (${L.pieces})`;
+    assert(r.solvable, `${tag} can be finished`); assert.strictEqual(r.stuck.length, 0, `${tag} has no dead ends`);
+    assert(!r.solo, `${tag} needs both players`); assert.strictEqual(r.stars, 3, `${tag} stars reachable`);
+  }
+  const s = Tw.create(0);
+  const go = (idx, a) => Tw.act(s, idx, { seed: s.seed, ...a });
+  assert(Tw.act(s, 0, { type: 'die', seed: -1 }).quiet && s.hearts === 5, 'old-stage messages ignored');
+  assert(go(0, { type: 'switch', id: 'nope' }), 'unknown switch refused');
+  const k = 0; const owner = s.level.stars[k].who ?? 0;
+  ok(go(owner, { type: 'star', k })); assert(go(owner, { type: 'star', k }).quiet); assert.strictEqual(s.stars, 1, 'a star counts once');
+  s.latched = ['s0'];
+  ok(go(0, { type: 'die' })); assert.strictEqual(s.hearts, 4); assert.deepStrictEqual(s.latched, [], 'a death resets the switches');
+  ok(go(0, { type: 'door', on: true })); assert.strictEqual(s.stage, 1, 'one box is not enough');
+  const seed = s.seed;
+  ok(go(1, { type: 'door', on: true }));
+  assert.strictEqual(s.stage, 2); assert.strictEqual(s.hearts, 5); assert.notStrictEqual(s.seed, seed, 'new random stage');
+  const seed2 = s.seed;
+  ok(go(0, { type: 'skip' })); assert.strictEqual(s.seed, seed2); ok(go(1, { type: 'skip' })); assert.notStrictEqual(s.seed, seed2, 'both agree = new stage');
+  assert.strictEqual(Tw.cleanLive(s, { p: [1, NaN, 1], seed: s.seed }), null);
+  assert.deepStrictEqual(Tw.cleanLive(s, { p: [1, 2, true], seed: s.seed, junk: 1 }), { p: [1, 2, 1], seed: s.seed });
+  for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'die' }));
+  assert(s.over && s.winner === 'draw', 'team game: no single winner');
+  console.log('✓ starlight climb (random stages solvable, shared hearts, stars, door, skip vote)');
 }
 
 console.log('\nAll unit tests passed.');

@@ -27,6 +27,7 @@ const GAMES = {
   emoji: require('./games/emoji'),
   pig: require('./games/pig'),
   quickdraw: require('./games/quickdraw'),
+  tower: require('./games/tower'),
   npat: require('./games/npat'),
   drawtogether: require('./games/drawtogether'),
 };
@@ -256,6 +257,11 @@ io.on('connection', (socket) => {
     const game = GAMES[room.game];
     const idx = room.players.findIndex((p) => p.clientId === socket.data.clientId);
     if (!game.liveOk || !game.liveOk(room.state, idx)) return;
+    if (game.cleanLive) { // position updates (Starlight Climb)
+      const clean = game.cleanLive(room.state, data);
+      if (clean) socket.to(room.code).volatile.emit('game:live', clean);
+      return;
+    }
     if (!data || typeof data.id !== 'string') return;
     if (!data.end && !data.reset && (!Array.isArray(data.pts) || data.pts.length > 400)) return;
     socket.to(room.code).emit('game:live', data);
