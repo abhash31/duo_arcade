@@ -1,0 +1,132 @@
+/* Museum Heist — random museum generator, security and carrying. Movement comes from tower-engine.js.
+   A museum is a row of rooms. You sneak in from the van on the left to the painting on the right (phase 0),
+   then carry it all the way back together (phase 1). All security runs on a shared clock. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./tower-engine.js'));
+  else root.HeistEngine = factory(root.TowerEngine);
+})(typeof self !== 'undefined' ? self : this, (T) => {
+  const { SIZE } = T;
+  const REACH = 2.9; // how far apart you can be while carrying
+  const HEAVY = 0.65; // walking speed while carrying
+  const COVER = 0.45; const TORCH = 3; const BEAM = 0.8;
+
+  /* Rooms are drawn from their own left edge. `stops` are the places where you can safely wait, a short walk apart,
+     so every room also works for two people holding one painting. */
+  const ROOMS = {
+    camera: { // a sweeping camera, with statues to hide behind
+      w: 11, stops: [0.8, 3.3, 5.5, 7.7, 10.2],
+      tip: 'A camera sweeps the room. Dash from statue to statue when it looks away.',
+      make(b, r) { b.camera(1.5, 9.5, [3.3, 5.5, 7.7], r.next()); },
+    },
+    beams: { // laser curtains that blink on and off
+      w: 9, stops: [0.8, 3.15, 5.45, 7.9],
+      tip: 'The laser curtains blink. Step through while they’re off, one at a time.',
+      make(b, r) { [2, 4.3, 6.6].forEach((x) => b.laser(x, null, r.next())); },
+    },
+    guard: { // a guard walking up and down, with curtains to slip behind
+      w: 11, stops: [0.8, 3.3, 5.5, 7.7, 10.2],
+      tip: 'Slip behind the curtains when the guard comes past. His torch only shines the way he walks.',
+      make(b, r) { b.guard(1.5, 9.5, [3.3, 5.5, 7.7], r.next()); },
+    },
+    keys: { // a vault door that needs two people, from either side
+      w: 11.5, stops: [0.8, 3, 5, 8, 10], pads: [[2.1, 4], [7.6, 9.5]], door: 6.1,
+      tip: 'Stand on both 🔑 plates at the same time to open the vault door.',
+      make(b) { b.pair(2.1, 4, 'L'); b.pair(7.6, 9.5, 'R'); b.door(6.1); },
+    },
+    hold: { // a laser that stays off only while someone holds a plate
+      w: 6.4, stops: [0.8, 2, 4.4, 5.6], pads: [[1.5], [3.9]],
+      tip: 'The laser is off only while someone stands on a plate. Hold it for each other.',
+      make(b) { b.plate(1.5, 'h'); b.plate(3.9, 'h'); b.laser(3.2, 'h', 0); },
+    },
+  };
+  const TEAM = ['keys', 'hold']; // rooms nobody can cross alone
+  const roomsFor = (level) => Math.min(7, 2 + Math.ceil(level / 2));
+
+  function build(seed, level = 1, forced = null) {
+    const next = T.rng(seed);
+    const r = { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p };
+    const L = { seed, level, solids: [], slabs: [], gates: [], lifts: [], spikes: [], buttons: [], plates: [], pairs: [], lasers: [], cameras: [], guards: [], floors: [], rooms: [], starts: [] };
+    const names = Object.keys(ROOMS); let list = forced;
+    if (!list) {
+      const n = roomsFor(level); list = [];
+      while (list.length < n) { const c = names[r.int(names.length)]; if (c !== list[list.length - 1]) list.push(c); }
+      if (!list.some((c) => TEAM.includes(c))) { // swap one in, without making two of the same neighbours
+        const at = r.int(n); const c = TEAM[r.int(2)]; list[at] = c;
+      }
+    }
+    let x = 5; let f = 6;
+    const ground = (x0, w, y) => { L.solids.push({ x: x0, y: y - 20, w, h: 20 }); L.floors.push({ x: x0, w, y }); };
+    ground(-4, 9, f); L.solids.push({ x: -4, y: f - 20, w: 5, h: 60 });
+    L.starts = [{ x: 3.2, y: f }, { x: 1.9, y: f }];
+    L.van = { x: 1.2, y: f, w: 3.2 };
+    list.forEach((name, k) => {
+      const room = ROOMS[name]; const x0 = x; const id = (s) => `${s}${k}`;
+      f = Math.max(5, Math.min(8, f + r.int(3) - 1)); const y = f;
+      ground(x0, room.w, y);
+      const b = {
+        camera: (a, c, covers, phase) => L.cameras.push({ x0: x0 + a, x1: x0 + c, y, covers: covers.map((q) => x0 + q), phase, speed: Math.min(2.8, 1.7 + level * 0.1) }),
+        guard: (a, c, covers, phase) => L.guards.push({ x0: x0 + a, x1: x0 + c, y, covers: covers.map((q) => x0 + q), phase, speed: Math.min(2.2, 1.4 + level * 0.07) }),
+        laser: (a, plate, phase) => L.lasers.push({ x: x0 + a, y, h: 6, id: plate && id(plate), phase, period: Math.max(2.6, 3.4 - level * 0.07) }),
+        plate: (a, g) => L.plates.push({ x: x0 + a, y, w: 1, id: id(g), who: null }),
+        pair: (a, c, side) => { // either pair opens the door; it locks again for the way back
+          L.plates.push({ x: x0 + a, y, w: 1, id: id(`${side}a`), who: null, key: true }, { x: x0 + c, y, w: 1, id: id(`${side}b`), who: null, key: true });
+          L.pairs.push({ a: id(`${side}a`), b: id(`${side}b`), door: id('d') });
+        },
+        door: (a) => { for (const dir of [1, -1]) L.gates.push({ x: x0 + a, y, w: 0.6, h: 7, id: id('d'), dir }); }, // solid from both sides
+      };
+      room.make(b, r);
+      L.rooms.push({ name, x: x0, w: room.w, y, tip: room.tip, stops: room.stops.map((q) => x0 + q), pads: (room.pads || []).map((s) => s.map((q) => x0 + q)) });
+      x += room.w;
+    });
+    ground(x, 5, f);
+    L.painting = { x: x + 2, y: f, w: 2 };
+    L.solids.push({ x: x + 4.6, y: f - 20, w: 5, h: 60 });
+    L.end = x + 4.6;
+    return L;
+  }
+
+  // ---------------------------------------------------------------- Security (t = seconds on the shared clock)
+  const mid = (p) => p.x + SIZE / 2;
+  function sweep(q, t) { // back and forth
+    const span = q.x1 - q.x0; const d = (t * q.speed + q.phase * 2 * span) % (2 * span);
+    return d < span ? { x: q.x0 + d, dir: 1 } : { x: q.x1 - (d - span), dir: -1 };
+  }
+  const hidden = (q, m) => q.covers.some((c) => Math.abs(m - c) < COVER);
+  const laserOn = (z, t, held) => (z.id ? !held.has(z.id) : (t / z.period + z.phase) % 1 < 0.52);
+  // What notices this box right now: 'laser', 'camera', 'guard' or null. held = ids of plates being pressed.
+  function spotted(L, p, t, held) {
+    const m = mid(p);
+    for (const z of L.lasers) if (p.x + 0.08 < z.x + 0.05 && p.x + SIZE - 0.08 > z.x - 0.05 && p.y < z.y + z.h && laserOn(z, t, held)) return 'laser';
+    for (const c of L.cameras) if (m > c.x0 && m < c.x1 && Math.abs(m - sweep(c, t).x) < BEAM && !hidden(c, m)) return 'camera';
+    for (const g of L.guards) {
+      if (m < g.x0 || m > g.x1 || hidden(g, m)) continue;
+      const s = sweep(g, t); const ahead = (m - s.x) * s.dir;
+      if (Math.abs(m - s.x) < 0.5 || (ahead > 0 && ahead < TORCH && p.y < g.y + 1.8)) return 'guard';
+    }
+    return null;
+  }
+
+  /* One step for one box. env.carrying: the painting is heavy, so you walk slower and can't get further than
+     REACH from your partner. */
+  function step(L, p, who, input, dt, env) {
+    const x0 = p.x; const dir = input.dir * (env.carrying ? HEAVY : 1);
+    T.step(L, p, who, { dir, jump: input.jump }, dt, { active: env.active, lifts: [], partner: null, partnerDx: 0 });
+    if (env.carrying) {
+      const before = Math.abs(x0 - env.partner.x); const now = Math.abs(p.x - env.partner.x);
+      if (now > REACH && now > before) { p.x = x0; p.vx = 0; p.held = true; } else p.held = false;
+    }
+    return p;
+  }
+
+  // Every museum has one one-of-a-kind painting.
+  const HOW = ['Grumpy', 'Sleepy', 'Dancing', 'Lonely', 'Golden', 'Suspicious', 'Flying', 'Tiny', 'Royal', 'Confused', 'Midnight', 'Dramatic', 'Invisible', 'Spicy', 'Forgotten'];
+  const WHAT = ['Teapot', 'Mango', 'Pigeon', 'Samosa', 'Umbrella', 'Cactus', 'Moustache', 'Rickshaw', 'Goldfish', 'Pillow', 'Cow', 'Sock', 'Volcano', 'Cloud', 'Potato'];
+  function art(seed) {
+    const next = T.rng(seed ^ 0x5bd1e995); const pick = (a) => a[Math.floor(next() * a.length)];
+    const title = `The ${pick(HOW)} ${pick(WHAT)}`; const hue = Math.floor(next() * 360);
+    const shapes = Array.from({ length: 6 }, () => ({ kind: Math.floor(next() * 3), x: next(), y: next(), s: 0.15 + next() * 0.3, hue: (hue + 60 + Math.floor(next() * 220)) % 360 }));
+    return { title, hue, shapes };
+  }
+
+  return { SIZE, REACH, HEAVY, COVER, TORCH, BEAM, ROOMS: Object.keys(ROOMS), TEAM, build, roomsFor, sweep, laserOn, spotted, step, art };
+});

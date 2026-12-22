@@ -107,7 +107,7 @@
   const ICONS = {
     connect4: '🔴', tictactoe: '❌', colorclash: '🃏', bollywood: '🎬', battleship: '🚢',
     checkers: '⛀',
-    wordladder: '🪜', ludo: '🎯', emoji: '😜', pig: '🎲', quickdraw: '⚡', npat: '📝', tower: '🌟', prison: '🚔', tied: '🪢', lights: '🏮', flood: '🌊', worlds: '🌗', drawtogether: '🖌️', wordduel: '🔤', scramble: '🔀', doodle: '🎨', rps: '✊', snakes: '🐍', reversi: '⚫', dots: '🔲', memory: '🧠', gomoku: '⚪',
+    wordladder: '🪜', ludo: '🎯', emoji: '😜', pig: '🎲', quickdraw: '⚡', npat: '📝', tower: '🌟', prison: '🚔', tied: '🪢', lights: '🏮', flood: '🌊', worlds: '🌗', heist: '🖼️', drawtogether: '🖌️', wordduel: '🔤', scramble: '🔀', doodle: '🎨', rps: '✊', snakes: '🐍', reversi: '⚫', dots: '🔲', memory: '🧠', gomoku: '⚪',
   };
 
   function showRules(gameId) {
@@ -267,7 +267,7 @@
     }).join('<span class="vs">vs</span>');
 
     const game = $('game');
-    document.body.classList.toggle('tw-mode', ['tower', 'prison', 'tied', 'lights', 'flood', 'worlds'].includes(st.game) && !!st.view); // full-screen layout on phones
+    document.body.classList.toggle('tw-mode', ['tower', 'prison', 'tied', 'lights', 'flood', 'worlds', 'heist'].includes(st.game) && !!st.view); // full-screen layout on phones
     if (!st.view) {
       game.innerHTML = `<div class="waiting">
         <div class="pulse">💌</div>

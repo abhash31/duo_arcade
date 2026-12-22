@@ -271,6 +271,18 @@ async function act(s, action) {
   if (press) { await act(a.latest.you === press[0] ? a : b, { type: 'button', id: press[1], seed: place.seed }); assert(a.latest.view.latched.includes(press[1]) && b.latest.view.latched.includes(press[1])); }
   console.log('✓ two worlds (ghosts, buttons reach the other world)');
 
+  // ---- Museum Heist: positions reach the partner, lifting takes two
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'heist', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  const job = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
+  liveGot = null;
+  a.emit('game:live', { p: [3, 6, 1], ...job }); await wait(80);
+  assert.deepStrictEqual(liveGot && liveGot.p, [3, 6, 1], 'position relayed');
+  await act(a, { type: 'at', on: true, carrying: false, ...job }); assert(!b.latest.view.carrying);
+  await act(b, { type: 'at', on: true, carrying: false, ...job }); assert(a.latest.view.carrying && b.latest.view.carrying);
+  console.log('✓ museum heist (live positions, lifting together)');
+
   // ---- Reconnect keeps you in the room
   const id = 'test-r-' + Date.now();
   const r1 = client(id);

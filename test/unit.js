@@ -4,7 +4,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights', 'flood', 'worlds']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights', 'flood', 'worlds', 'heist']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -611,6 +611,45 @@ console.log('✓ every game has rules');
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'die' }));
   assert(s.over && s.winner === 'draw');
   console.log('✓ two worlds (random levels finishable, codes, separate worlds, hearts)');
+}
+
+// ---------- Museum Heist
+{
+  const Mh = G('heist');
+  const E = require('../public/heist-engine');
+  const T = require('../public/tower-engine');
+  const { rob } = require('./heist-solver');
+  assert.strictEqual(JSON.stringify(E.build(6, 5)), JSON.stringify(E.build(6, 5)), 'both browsers build the same museum');
+  for (let i = 0; i < 120; i++) { // whole heists, in and out, with the real security (more: node test/heist-solver.js 250)
+    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + (i % 20)); const r = rob(L); const tag = `seed ${L.seed} museum ${L.level} (${L.rooms.map((q) => q.name)})`;
+    assert(r.ok, `${tag} can be robbed: ${r.at}`); if (i < 30) assert(!rob(L, { alone: true, patience: 8 }).ok, `${tag} needs both`);
+  }
+  // Security
+  const at = (x, y) => ({ x: x - 0.4, y }); const none = new Set();
+  const Lc = E.build(5, 1, ['camera', 'guard', 'hold']); const c = Lc.cameras[0]; const g = Lc.guards[0]; const z = Lc.lasers[0];
+  assert.strictEqual(E.spotted(Lc, at(E.sweep(c, 0.3).x, c.y), 0.3, none) === null, c.covers.some((q) => Math.abs(q - E.sweep(c, 0.3).x) < E.COVER), 'the camera sees what it points at');
+  for (let k = 0; k < 40; k++) assert.strictEqual(E.spotted(Lc, at(c.covers[1], c.y), k * 0.37, none), null, 'behind a statue you’re safe');
+  const gt = [...Array(60).keys()].map((k) => k * 0.2).find((k) => { const s = E.sweep(g, k); return [1.2, -1.2].every((d) => { const x = s.x + d; return x > g.x0 && x < g.x1 && !g.covers.some((q) => Math.abs(q - x) < 0.5); }); });
+  const gs = E.sweep(g, gt);
+  assert.strictEqual(E.spotted(Lc, at(gs.x + gs.dir * 1.2, g.y), gt, none), 'guard'); assert.strictEqual(E.spotted(Lc, at(gs.x - gs.dir * 1.2, g.y), gt, none), null, 'not behind him');
+  assert.strictEqual(E.spotted(Lc, at(z.x, z.y), 0, none), 'laser'); assert.strictEqual(E.spotted(Lc, at(z.x, z.y), 0, new Set([z.id])), null, 'the plate switches it off');
+  // Carrying: you can't get further than REACH from your partner
+  const flat = { solids: [{ x: -50, y: -1, w: 200, h: 1 }], slabs: [], gates: [], lifts: [], spikes: [] }; const p = T.newPlayer({ x: 0, y: 0 });
+  for (let i = 0; i < 200; i++) E.step(flat, p, 0, { dir: 1, jump: false }, 1 / 60, { active: none, carrying: true, partner: { x: 0, y: 0 } });
+  assert(p.x > 2 && p.x <= E.REACH + 0.01, 'the painting holds you back');
+  assert(new Set([...Array(40).keys()].map((i) => E.art(i * 977).title)).size > 25, 'plenty of masterpieces');
+  // Server rules
+  const s = Mh.create(0, 0);
+  const go = (idx, a) => Mh.act(s, idx, { seed: s.seed, attempt: s.attempt, ...a }, 5000);
+  ok(go(0, { type: 'at', on: true, carrying: false })); assert(!s.carrying, 'one of you can’t lift it'); ok(go(1, { type: 'at', on: true, carrying: false })); assert(s.carrying);
+  assert(go(0, { type: 'at', on: true, carrying: false }).quiet, 'late message from the way in is ignored');
+  const old = { seed: s.seed, attempt: s.attempt };
+  ok(go(0, { type: 'caught', how: 'laser' })); assert.strictEqual(s.hearts, 4); assert(s.carrying, 'you keep the painting'); assert(Mh.act(s, 1, { ...old, type: 'caught' }).quiet && s.hearts === 4, 'caught together costs one heart');
+  ok(go(0, { type: 'at', on: true, carrying: true })); ok(go(1, { type: 'at', on: true, carrying: true }));
+  assert.strictEqual(s.level, 2); assert.strictEqual(s.hearts, 5); assert.deepStrictEqual(s.loot, [E.art(old.seed).title]); assert(!s.carrying);
+  for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'caught', how: 'guard' }));
+  assert(s.over && s.winner === 'draw');
+  console.log('✓ museum heist (random museums robbed end to end, security, carrying, hearts)');
 }
 
 console.log('\nAll unit tests passed.');

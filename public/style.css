@@ -539,7 +539,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tw-skip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
 .tw-skip.on { border-color: var(--good); color: var(--good); }
 .tw-view { position: relative; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 26px #0009; }
-.tw-canvas, .pb-canvas, .tt-canvas, .lo-canvas, .fe-canvas, .wo-canvas { display: block; width: 100%; aspect-ratio: 14 / 19; }
+.tw-canvas, .pb-canvas, .tt-canvas, .lo-canvas, .fe-canvas, .wo-canvas, .mh-canvas { display: block; width: 100%; aspect-ratio: 14 / 19; }
 .tw-banner { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: 34px; font-weight: 900; text-shadow: 0 2px 12px #000; opacity: 0; pointer-events: none; }
 .tw-banner.show { animation: twBanner 1.8s ease-out; }
 .tw-banner small { display: block; font-size: 14px; font-weight: 700; padding: 4px 20px 0; }
