@@ -1,0 +1,149 @@
+/* Lights Out — random cave generator and lantern rules. Basic movement comes from tower-engine.js.
+   A cave is a row of puzzle rooms from left to right. There is one lantern, always carried by one of the two boxes:
+     light crystals hold you only while they are lit        moonstones hold you only while they are in the dark
+     shades catch anyone in the dark                        sun crystals open their gate while they are lit */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./tower-engine.js'));
+  else root.LightsEngine = factory(root.TowerEngine);
+})(typeof self !== 'undefined' ? self : this, (T) => {
+  const { SIZE } = T;
+  // How far the lantern reaches, in tiles. Both limits lean in the players' favour: crystals and shades count as lit out to
+  // the faint edge of the light, but moonstones only vanish when they are well inside it.
+  const LIGHT = 3.9; const BRIGHT = 3.2;
+  const SUN = 2; // how close the lantern must be to wake a sun crystal
+
+  // Each room is drawn from its own left edge at floor height f, and returns nothing; `w` is its width.
+  const ROOMS = {
+    // Cross light crystals together: whoever has no lantern must stay close to the one who does.
+    light: {
+      tip: 'Yellow crystals only hold you while they’re lit. Cross together and stay close to the lantern!',
+      w: () => 13,
+      make(b, f, r) {
+        b.floor(0, 2.5); b.pit(2.5, 9); b.floor(11.5, 1.5);
+        for (let i = 0; i < 4; i++) b.slab(3.2 + i * 2.05, f + 0.8 + r.int(3) * 0.4, 1.4, { kind: 'light' });
+      },
+    },
+    // Moonstones vanish in the light: the lantern must stay back while the other one crosses, then hits the switch.
+    shadow: {
+      tip: 'Moonstones vanish in the light. The lantern stays well back while the other one crosses to the switch.',
+      w: () => 15,
+      make(b, f, r, colour) {
+        b.floor(0, 4.8); b.pit(4.8, 7); b.floor(11.8, 3.2);
+        for (let i = 0; i < 3; i++) b.slab(5.5 + i * 2.2, f + 0.8 + r.int(3) * 0.4, 1.4, { kind: 'dark', who: colour });
+        b.slab(4.8, f + 0.9, 7, { need: 's' });
+        b.button(13, f, 's');
+      },
+    },
+    // Shades: the lantern escorts the other one through, step by step.
+    shade: {
+      tip: 'Shades grab anyone in the dark. Walk through side by side.',
+      w: (r) => 9 + r.int(3),
+      make(b, f, r, colour, w) {
+        b.floor(0, w); b.shade(2, w - 4);
+        const x = 3 + r.next() * (w - 7); b.solid(x, f, 1, 1 + r.int(2) * 0.5);
+      },
+    },
+    // Lighting the sun crystal opens a gate the lantern can't reach in time.
+    sun: {
+      tip: 'Hold the lantern by the sun crystal to open the gate. Your partner then stands on the plate for you.',
+      w: () => 10,
+      make(b, f) {
+        b.floor(0, 10); b.sun(1.4, 'g'); b.gate(5.8, 7, 'g'); b.plate(7.4, f, 'g');
+      },
+    },
+    // A wall for two.
+    wall: {
+      tip: 'Too high alone: jump from your partner’s head, then press the switch to drop some steps.',
+      w: () => 9,
+      make(b, f) {
+        b.floor(0, 9); b.solid(4, f, 1, 3); b.spot(3.1, f);
+        b.slab(2.2, f + 1.5, 1.6, { need: 's' }); b.slab(5.2, f + 1.5, 1, {}); b.button(6.6, f, 's');
+      },
+    },
+    // Two roads: moonstones high in the dark, light crystals down below.
+    twins: {
+      tip: 'Split up! The lantern takes the low road, the other one takes the dark road high above.',
+      w: () => 17,
+      make(b, f, r, colour) {
+        b.floor(0, 4.6); b.pit(4.6, 8.4); b.floor(13, 4);
+        b.slab(3.6, f + 1.8, 1.2, { kind: 'dark', who: colour }); b.slab(5.3, f + 3.5, 1.2, { kind: 'dark', who: colour });
+        b.slab(7.2, f + 5.1, 2.2, { kind: 'dark', who: colour }); b.slab(10.6, f + 5.1, 2.2, { kind: 'dark', who: colour });
+        for (let i = 0; i < 4; i++) b.slab(5.1 + i * 2, f + 0.8, 1.4, { kind: 'light' });
+      },
+    },
+  };
+  const BLOCKERS = ['shadow', 'sun', 'wall']; // rooms the lantern can't cross without help
+  const EASY = ['light', 'shadow', 'shade', 'wall', 'sun'];
+  const roomsFor = (level) => Math.min(6, 2 + Math.ceil(level / 2));
+
+  function build(seed, level = 1, forced = null) {
+    const next = T.rng(seed);
+    const r = { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p };
+    const L = { seed, level, solids: [], slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [], shades: [], suns: [], spots: [], rooms: [], floors: [], door: null, starts: [] };
+    const names = level <= 1 ? EASY : Object.keys(ROOMS);
+    let list = forced;
+    if (!list) {
+      const n = roomsFor(level); list = [];
+      while (list.length < n) { const c = names[r.int(names.length)]; if (c !== list[list.length - 1]) list.push(c); }
+      if (!list.some((c) => BLOCKERS.includes(c))) list[r.int(n)] = BLOCKERS[r.int(3)];
+    }
+    let x = 0; let f = 6; let n = 0;
+    const ground = (x0, w, y) => { L.solids.push({ x: x0, y: y - 20, w, h: 20 }); L.floors.push({ x: x0, w, y }); };
+    ground(-3, 7.5, f); x = 4.5;
+    L.solids.push({ x: -4, y: f - 20, w: 5, h: 60 });
+    L.starts = [{ x: 3.3, y: f }, { x: 1.5, y: f }]; // pink has the lantern first, so pink stands in front
+    list.forEach((name, k) => {
+      f += r.int(3) - 1; if (f < 4) f = 5; // the cave floor goes up and down a little
+      const room = ROOMS[name]; const w = room.w(r); const x0 = x; const fy = f; const id = (s) => `${s}${k}`;
+      const b = {
+        floor: (dx, dw) => ground(x0 + dx, dw, fy),
+        pit: (dx, dw) => { ground(x0 + dx, dw, fy); L.floors.pop(); L.spikes.push({ x: x0 + dx, y: fy, w: dw }); },
+        solid: (dx, y, dw, h) => L.solids.push({ x: x0 + dx, y, w: dw, h }),
+        slab: (dx, y, dw, o) => {
+          const s = { x: x0 + dx, y, w: dw, who: o.who ?? null, kind: o.kind || null, need: o.need ? id(o.need) : null };
+          if (s.kind) s.need = `slab${n++}`;
+          L.slabs.push(s);
+        },
+        gate: (dx, h, g) => L.gates.push({ x: x0 + dx, y: fy, w: 0.6, h, id: id(g), dir: 1 }),
+        plate: (dx, y, g) => L.plates.push({ x: x0 + dx, y, w: 1, id: id(g), who: null }),
+        button: (dx, y, g) => L.buttons.push({ x: x0 + dx, y, w: 0.8, id: id(g) }),
+        sun: (dx, g) => L.suns.push({ x: x0 + dx, y: fy + 0.4, id: id(g) }),
+        shade: (dx, dw) => L.shades.push({ x: x0 + dx, y: fy, w: dw }),
+        spot: (dx, y) => L.spots.push({ x: x0 + dx, y }),
+      };
+      // From level 3 some moonstones only hold one colour, so the lantern has to change hands.
+      room.make(b, fy, r, level >= 3 && r.chance(0.5) ? r.int(2) : null, w);
+      L.rooms.push({ name, x: x0, w, y: fy, tip: room.tip });
+      x += w;
+    });
+    ground(x, 5, f);
+    L.door = { x: x + 2, y: f, w: 2, h: 2.4 };
+    L.solids.push({ x: x + 4.5, y: f - 20, w: 5, h: 60 });
+    L.end = x + 4.5;
+    return L;
+  }
+
+  // ---------------------------------------------------------------- Light
+  const mid = (p) => ({ x: p.x + SIZE / 2, y: p.y + SIZE / 2 });
+  const toSlab = (l, s) => Math.hypot(l.x - Math.max(s.x, Math.min(s.x + s.w, l.x)), l.y - s.y);
+  /* Everything that is switched on right now. lantern = centre of the box carrying it; held = ids of pressed plates;
+     latched = switches pressed for good. */
+  function activeSet(L, lantern, held, latched) {
+    const on = new Set(latched);
+    for (const id of held) on.add(id);
+    for (const s of L.suns) if (Math.hypot(lantern.x - s.x, lantern.y - s.y) < SUN) on.add(s.id);
+    for (const s of L.slabs) {
+      if (s.kind === 'light' ? toSlab(lantern, s) < LIGHT : s.kind === 'dark' && toSlab(lantern, s) >= BRIGHT) on.add(s.need);
+    }
+    return on;
+  }
+  const inShade = (L, p, lantern) => {
+    const m = mid(p);
+    return Math.hypot(m.x - lantern.x, m.y - lantern.y) > LIGHT && L.shades.some((s) => m.x > s.x && m.x < s.x + s.w && m.y < s.y + 6);
+  };
+  // Walking into your partner hands over the lantern. You must step apart before it can change hands again.
+  const touching = (a, b) => Math.abs(a.x - b.x) < 0.85 && Math.abs(a.y - b.y) < 0.5;
+  const apart = (a, b) => Math.abs(a.x - b.x) > 1.2 || Math.abs(a.y - b.y) > 0.9;
+
+  return { SIZE, LIGHT, SUN, ROOMS: Object.keys(ROOMS), BLOCKERS, build, roomsFor, activeSet, inShade, mid, toSlab, touching, apart };
+});

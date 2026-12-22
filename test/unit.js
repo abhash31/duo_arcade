@@ -4,7 +4,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -509,6 +509,40 @@ console.log('✓ every game has rules');
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'slip', how: 'thorns' }));
   assert(s.over && s.winner === 'draw');
   console.log('✓ tied together (endless random sections climbable, a key each, rope holds and climbs, camps, hearts)');
+}
+
+// ---------- Lights Out
+{
+  const Lo = G('lights');
+  const E = require('../public/lights-engine');
+  const { solve, solveRooms } = require('./lights-solver');
+  assert.strictEqual(JSON.stringify(E.build(8, 5)), JSON.stringify(E.build(8, 5)), 'both browsers build the same cave');
+  // Every room, then random caves, crossed by a solver with the real light rules (more: node test/lights-solver.js 100).
+  for (const room of E.ROOMS) assert(solve(E.build(1 + Math.floor(Math.random() * 1e9), 5, [room])).ok, `${room} room can be crossed`);
+  for (let i = 0; i < 12; i++) {
+    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + i); const tag = `seed ${L.seed} cave ${L.level}`;
+    assert(solveRooms(L).ok, `${tag} can be finished`); assert(![0, 1].some((k) => solve(L, { frozen: k, limit: 1500 }).ok), `${tag} needs both boxes`);
+  }
+  // Light and dark
+  const L = E.build(3, 1, ['light', 'shadow']);
+  const cry = L.slabs.find((s) => s.kind === 'light'); const moon = L.slabs.find((s) => s.kind === 'dark');
+  const near = (s) => E.activeSet(L, { x: s.x, y: s.y + 1 }, [], []); const far = E.activeSet(L, { x: -50, y: 0 }, [], []);
+  assert(near(cry).has(cry.need) && !far.has(cry.need), 'crystals need light'); assert(!near(moon).has(moon.need) && far.has(moon.need), 'moonstones need darkness');
+  const Ls = E.build(3, 1, ['shade']); const z = Ls.shades[0]; const p = { x: z.x + 1, y: z.y };
+  assert(E.inShade(Ls, p, { x: z.x - 9, y: z.y }) && !E.inShade(Ls, p, E.mid(p)), 'shades only grab in the dark');
+  // Server rules
+  const s = Lo.create(0);
+  const go = (idx, a) => Lo.act(s, idx, { seed: s.seed, attempt: s.attempt, ...a });
+  assert(go(1, { type: 'pass', n: 0 }).quiet && s.lamp === 0, 'you can’t hand over a lantern you don’t have');
+  ok(go(0, { type: 'pass', n: 0 })); assert.strictEqual(s.lamp, 1); assert(go(1, { type: 'pass', n: 0 }).quiet && s.lamp === 1, 'one hand-over per meeting');
+  const old = { seed: s.seed, attempt: s.attempt };
+  ok(go(1, { type: 'slip', how: 'shade' })); assert.strictEqual(s.hearts, 4); assert.strictEqual(s.seed, old.seed, 'same cave again');
+  assert(Lo.act(s, 0, { ...old, type: 'slip' }).quiet && s.hearts === 4, 'falling together costs one heart');
+  ok(go(0, { type: 'exit', on: true })); assert.strictEqual(s.cave, 1); ok(go(1, { type: 'exit', on: true }));
+  assert.strictEqual(s.cave, 2); assert.strictEqual(s.hearts, 5); assert.notStrictEqual(s.seed, old.seed, 'new random cave');
+  for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'slip' }));
+  assert(s.over && s.winner === 'draw');
+  console.log('✓ lights out (random caves crossable, crystals, moonstones, shades, lantern, hearts)');
 }
 
 console.log('\nAll unit tests passed.');

@@ -235,6 +235,18 @@ async function act(s, action) {
   await act(b, { type: 'camp', i: 1, ...rope }); assert.strictEqual(a.latest.view.camp, 1);
   console.log('✓ tied together (live positions, keys, camp saved)');
 
+  // ---- Lights Out: positions and the lantern reach the partner
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'lights', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  const trip = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
+  liveGot = null;
+  a.emit('game:live', { p: [2, 6, 1], ...trip }); await wait(80);
+  assert.deepStrictEqual(liveGot && liveGot.p, [2, 6, 1], 'position relayed');
+  await act(a.latest.you === 0 ? a : b, { type: 'pass', n: 0, ...trip });
+  assert.strictEqual(a.latest.view.lamp, 1); assert.strictEqual(b.latest.view.lamp, 1);
+  console.log('✓ lights out (live positions, lantern hand-over)');
+
   // ---- Reconnect keeps you in the room
   const id = 'test-r-' + Date.now();
   const r1 = client(id);
