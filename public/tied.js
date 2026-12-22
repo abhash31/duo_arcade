@@ -44,7 +44,7 @@
   function tick() {
     const { L, me, mate, ctx, v } = P;
     P.mist += (mistY() - P.mist) * 0.02;
-    PartnerSync.advance(mate, L, ctx.opp, { active: E.openCamps(P.camp, v.keys), lifts: [] }, me);
+    PartnerSync.advance(mate, L, me);
     if (P.gone) return; // waiting for the server to put us back at the camp
 
     const dir = (C.input.right ? 1 : 0) - (C.input.left ? 1 : 0);
@@ -66,7 +66,7 @@
   }
 
   const share = PartnerSync.sender();
-  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt }, !!P.gone);
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt });
 
   // ---------------------------------------------------------------- Drawing
   const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));

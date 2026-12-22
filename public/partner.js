@@ -1,69 +1,91 @@
-/* PartnerSync — where your partner's box is right now. Used by all the co-op platformers.
-   Positions arrive a little late, so each update also says how the box was moving. We replay that movement with the
-   real physics to catch up with the present, and blend away any small mistake instead of jumping. */
+/* PartnerSync — where to show your partner's box. Used by all the co-op platformers.
+   Updates arrive late and unevenly. We never guess where they are going (a wrong guess has to be taken back, which
+   looks jittery). Instead we replay their real movement, just far enough behind that the next update is usually here. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./tower-engine.js'));
   else root.PartnerSync = factory(root.TowerEngine);
 })(typeof self !== 'undefined' ? self : this, (T) => {
-  const { SIZE } = T; const TICK = 1 / 60;
+  const { SIZE } = T; const TICK_MS = 1000 / 60;
   const EVERY = 33; // ms between updates while moving
-  const LOOK = 0.15; // never guess further ahead than this (seconds)
-  const GROUND = 1; const RIDING = 2; const LOOSE = 4; // LOOSE = moving in a way the plain physics can't replay (on a rope)
+  const MAX_WAIT = 150; // never hold updates back longer than this, however uneven the connection
+  const GROUND = 1; const RIDING = 2;
   const near = (v) => Math.round(v * 1000) / 1000;
 
-  // x, y = where to draw and touch them; tx, ty = exactly what they last reported
-  const make = (at, old) => ({ x: at.x, y: at.y, tx: at.x, ty: at.y, ground: true, riding: false, loose: false, rel: 0, dir: 0, vx: 0, vy: 0, sim: T.newPlayer(at), ox: 0, oy: 0, dx: 0, fresh: false, age: 0, lag: old ? old.lag : 0, heard: old ? old.heard : null });
+  /* x, y, ground, dir = what to show and touch; tx, ty, tground = exactly what they last reported.
+     base = smallest (arrival - sent) seen, late = how much later than that updates can be, play = their time being shown. */
+  const make = (at, old) => ({
+    x: at.x, y: at.y, ground: true, dir: 0, dx: 0, tx: at.x, ty: at.y, tground: true, riding: false, rel: 0, spot: 0,
+    list: [], play: null, glued: false, ox: 0, oy: 0, now: 0, base: old ? old.base : null, late: old ? old.late : 45,
+  });
 
   function receive(m, data, now) {
-    const [x, y, flags, vx, vy, dir, rel] = data.p;
-    Object.assign(m, { tx: x, ty: y, ground: !!(flags & GROUND), riding: !!(flags & RIDING), loose: !!(flags & LOOSE), vx: vx || 0, vy: vy || 0, dir: dir || 0, rel: rel || 0, fresh: true, age: 0 });
-    if (Array.isArray(data.n)) {
-      const [sent, echo, held] = data.n; // their clock now, the last time of ours they saw, and how long ago that was
-      if (echo) { const way = Math.max(0, Math.min(1000, now - echo - held)) / 2000; m.lag = m.lag ? m.lag + (way - m.lag) * 0.1 : way; }
-      m.heard = { sent, now };
-    }
+    const [x, y, flags, , , dir, rel] = data.p;
+    const t = Array.isArray(data.n) ? data.n[0] : now;
+    const trip = now - t;
+    if (m.base === null || Math.abs(trip - m.base) > 2000) { m.base = trip; m.list = []; m.play = null; } // first update, or they reloaded the page
+    m.base = Math.min(trip, m.base + 0.05); // creeps up slowly, in case the connection changes
+    m.late = Math.max(trip - m.base, m.late * 0.998);
+    m.now = now;
+    Object.assign(m, { tx: x, ty: y, tground: !!(flags & GROUND), riding: !!(flags & RIDING) });
+    if (m.riding) m.rel = rel || 0;
+    m.list.push({ t, x, y, ground: m.tground, riding: m.riding, dir: dir || 0 });
+    if (m.list.length > 60) m.list.shift();
   }
 
-  // Once per physics tick. me = your own box, env = { active, lifts } for the partner's side of the level.
-  function advance(m, L, who, env, me) {
-    const x0 = m.x; const y0 = m.y; let x; let y;
-    const mine = { active: env.active, lifts: env.lifts || [], partner: null, partnerDx: 0 };
-    const up = m.riding && !me.dead && Math.hypot(me.x + m.rel - x0, me.y + SIZE - y0) < 2; // (not when you were just sent back to a start)
-    if (up) { // standing on your head: they go where you go, without any delay
-      x = me.x + m.rel; y = T.under(L, x, y0, me.y + SIZE);
-    } else if (m.loose || m.riding) { x = m.tx; y = m.ty; } else {
-      const s = m.sim; let steps = 1;
-      if (m.fresh) { Object.assign(s, { x: m.tx, y: m.ty, vx: m.vx, vy: m.vy, ground: m.ground, on: null, dead: false }); steps += Math.round(Math.min(LOOK, m.lag) / TICK); }
-      if (m.age > LOOK) steps = 0; // nothing heard for a while: wait there
-      for (let i = 0; i < steps; i++) {
-        T.step(L, s, who, { dir: m.dir, jump: false }, TICK, mine);
-        s.dead = false;
-        if (m.ground && !m.dir && !s.ground) { s.y = m.ty; s.vy = 0; s.ground = true; } // on something that moves or that only they can see
+  // Where they were at the moment we are showing. Moves that moment on by one tick.
+  function replay(m) {
+    const { list } = m; const newest = list[list.length - 1];
+    if (m.play === null) m.play = newest.t;
+    m.now += TICK_MS;
+    const goal = m.now - m.base - EVERY - TICK_MS - Math.min(MAX_WAIT, m.late);
+    const behind = goal - m.play; // catch up or slow down gently, so they never seem to skip
+    m.play += TICK_MS * Math.max(0.8, Math.min(1.6, 1 + behind / 250));
+    for (;;) {
+      const [a, b] = list;
+      if (!b) break;
+      const far = Math.hypot(b.x - a.x, b.y - a.y);
+      // Standing still (or sent back to a start): nothing to replay, so go straight to the present.
+      if (far > 3) m.play = Math.max(m.play, b.t); else if (far < 0.02 && goal > m.play) m.play = Math.min(goal, Math.max(m.play, b.t));
+      if (m.play < b.t) break;
+      list.shift();
+    }
+    const [a, b] = list;
+    if (!b) { m.play = Math.min(m.play, a.t); return a; }
+    const k = Math.max(0, Math.min(1, (m.play - a.t) / (b.t - a.t)));
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, ground: a.ground, riding: a.riding, dir: a.dir };
+  }
+
+  // Once per physics tick. me = your own box.
+  function advance(m, L, me) {
+    const x0 = m.x; const y0 = m.y;
+    if (m.list.length) {
+      const s = replay(m); let { x, y } = s;
+      // Standing on your head: they go where you go, without any delay (not when you were just sent back to a start).
+      const glued = (m.riding || s.riding) && !me.dead && Math.hypot(me.x + m.rel - x0, me.y + SIZE - y0) < 2;
+      m.spot = glued && m.glued ? m.spot + (m.rel - m.spot) * 0.2 : m.rel; // shuffling about on your head
+      if (glued) { x = me.x + m.spot; y = T.under(L, x, y0, me.y + SIZE); }
+      if (glued !== m.glued) { // getting on or off: close the gap smoothly
+        m.ox = x0 - x; m.oy = y0 - y; m.glued = glued;
+        if (Math.hypot(m.ox, m.oy) > 3) { m.ox = 0; m.oy = 0; }
       }
-      x = s.x; y = s.y;
+      m.ox *= 0.9; m.oy *= 0.9;
+      m.x = x + m.ox; m.y = y + m.oy; m.ground = glued ? m.tground : s.ground; m.dir = s.dir;
     }
-    if (m.fresh) { // start from where we were showing them, then close the gap
-      m.ox = x0 - x; m.oy = y0 - y; m.fresh = false;
-      if (Math.hypot(m.ox, m.oy) > 3) { m.ox = 0; m.oy = 0; } // sent back to a start: don't slide across the level
-    }
-    m.ox *= 0.8; m.oy *= 0.8; m.age += TICK;
-    m.x = x + m.ox; m.y = y + m.oy;
     m.dx = Math.abs(m.x - x0) < 0.5 ? m.x - x0 : 0;
   }
 
   // Sends your own box: often while moving, straight away when you jump, land or turn, and rarely while standing still.
   function sender(clock = () => performance.now()) {
     let last = 0; let sent = ''; let mood = '';
-    return (me, dir, mate, live, tag, frozen) => { // frozen = caught, or waiting to start again
-      const now = clock(); const on = me.on === 'partner'; const loose = frozen || me.dead || !me.ground && !!(me.taut || me.climbing || me.rest);
-      const key = [dir, me.ground, on, loose, me.vy > 0].join();
+    return (me, dir, mate, live, tag) => {
+      const now = clock(); const on = me.on === 'partner';
+      const key = [dir, me.ground, on].join();
       if (now - last < (key === mood ? EVERY - 4 : 12)) return;
-      const p = [near(me.x), near(me.y), (me.ground ? GROUND : 0) | (on ? RIDING : 0) | (loose ? LOOSE : 0), near(me.vx), me.ground ? 0 : near(me.vy), dir, on ? near(me.x - mate.x) : 0];
+      const p = [near(me.x), near(me.y), (me.ground ? GROUND : 0) | (on ? RIDING : 0), near(me.vx), me.ground ? 0 : near(me.vy), dir, on ? near(me.x - mate.x) : 0];
       const msg = p.join() + Object.values(tag).join();
       if (msg === sent && now - last < 400) return;
       last = now; sent = msg; mood = key;
-      const h = mate.heard;
-      live({ p, ...tag, n: [Math.round(now), h ? h.sent : 0, h ? Math.round(now - h.now) : 0] });
+      live({ p, ...tag, n: [Math.round(now)] });
     };
   }
   return { make, receive, advance, sender, EVERY };

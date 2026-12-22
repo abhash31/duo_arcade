@@ -40,16 +40,16 @@
   function tick() {
     const { L, me, mate, ctx, v } = P;
     if (P.busted) return;
-    const at = { x: mate.tx, y: mate.ty, ground: mate.ground };
+    const at = { x: mate.tx, y: mate.ty, ground: mate.tground };
     const press = (p, who) => L.plates.filter((q) => M.pressing(p, who, q)).map((q) => q.id);
     const mine = press(me, ctx.you); const theirs = press(at, ctx.opp);
     P.held = new Set([...mine, ...theirs]);
-    PartnerSync.advance(mate, L, ctx.opp, { active: new Set([...v.open, ...P.held]), lifts: [] }, me);
+    PartnerSync.advance(mate, L, me);
     for (const y of L.pairs) if (!v.open.includes(y.door) && ((mine.includes(y.a) && theirs.includes(y.b)) || (mine.includes(y.b) && theirs.includes(y.a)))) once(`${y.door}${v.carrying}`, { type: 'door', id: y.door });
 
     const dir = (C.input.right ? 1 : 0) - (C.input.left ? 1 : 0);
     P.dir = dir;
-    E.step(L, me, ctx.you, { dir, jump: C.input.jump }, TICK, { active: new Set([...v.open, ...P.held]), carrying: v.carrying, partner: mate });
+    E.step(L, me, ctx.you, { dir, jump: C.input.jump }, TICK, { active: new Set([...v.open, ...P.held]), carrying: v.carrying, partner: at });
     C.input.jump = false;
     const how = E.spotted(L, me, clock(), P.held);
     P.seen = how ? P.seen + TICK : Math.max(0, P.seen - TICK); // a blink of light is forgiven
@@ -73,7 +73,7 @@
   }
 
   const share = PartnerSync.sender();
-  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt }, !!P.busted);
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt });
 
   // ---------------------------------------------------------------- Drawing
   function draw(canvas, now) {

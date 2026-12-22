@@ -44,12 +44,12 @@
     const { L, me, mate, ctx, v } = P;
     P.time += TICK;
 
-    const at = { x: mate.tx, y: mate.ty, ground: mate.ground };
+    const at = { x: mate.tx, y: mate.ty, ground: mate.tground };
     const held = L.plates.filter((q) => M.pressing(me, ctx.you, q) || M.pressing(at, ctx.opp, q)).map((q) => q.id);
     const on = E.activeSet(L, lantern(), held, v.latched);
     for (const s of L.slabs) if (s.kind) { if (on.has(s.need)) P.seen[s.need] = P.time; else if (P.time - (P.seen[s.need] ?? -9) < GRACE) on.add(s.need); }
     P.on = on;
-    PartnerSync.advance(mate, L, ctx.opp, { active: on, lifts: [] }, me);
+    PartnerSync.advance(mate, L, me);
     if (P.gone) return;
 
     const dir = (C.input.right ? 1 : 0) - (C.input.left ? 1 : 0);
@@ -71,7 +71,7 @@
   }
 
   const share = PartnerSync.sender();
-  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt }, !!P.gone);
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt });
 
   // ---------------------------------------------------------------- Drawing
   const shadeCanvas = document.createElement('canvas');

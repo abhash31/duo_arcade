@@ -40,14 +40,14 @@
     const goal = E.waterAt(L, clock(), E.drainedBy(L, v.latched));
     P.water = goal < P.water ? Math.max(goal, P.water - 5 * TICK) : goal; // pumped water sinks smoothly
     const active = new Set(v.latched);
-    const at = { x: mate.tx, y: mate.ty, ground: mate.ground };
+    const at = { x: mate.tx, y: mate.ty, ground: mate.tground };
     const mine = E.pressedBy(L, me, ctx.you); const theirs = E.pressedBy(L, at, ctx.opp);
     for (const id of [...mine, ...theirs]) active.add(id);
     // A pair (valves, or both ends of the buddy lift) needs one box on each at the same moment.
     for (const y of L.syncs) if (E.pairHeld(y, mine, theirs) && !v.latched.includes(y.id)) once(y.id, { type: 'latch', id: y.id });
     P.active = active;
     P.lifts = M.moveLifts(L, P.lifts, active, TICK);
-    PartnerSync.advance(mate, L, ctx.opp, { active, lifts: P.lifts }, me);
+    PartnerSync.advance(mate, L, me);
     if (P.gone) return;
 
     const deep = P.water - me.y; // how much of you is under water
@@ -72,7 +72,7 @@
   }
 
   const share = PartnerSync.sender();
-  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt }, !!P.gone);
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt });
 
   // ---------------------------------------------------------------- Drawing
   function draw(canvas, now) {

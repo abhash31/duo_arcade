@@ -35,7 +35,7 @@
   function tick() {
     const { L, mine, me, mate, v } = P;
     P.active = new Set(v.latched);
-    PartnerSync.advance(mate, P.theirs, P.ctx.opp, { active: P.active, lifts: [] }, me);
+    PartnerSync.advance(mate, P.theirs, me);
     if (P.boom) { // fell on spikes: short pause, then back to the start of this floor
       P.boom.t -= TICK;
       if (P.boom.t <= 0) { P.boom = null; P.me = M.newPlayer(P.best ? L.entries[P.best] : L.starts[P.ctx.you]); }
@@ -70,7 +70,7 @@
   }
 
   const share = PartnerSync.sender();
-  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.seed }, !!P.boom);
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.seed });
 
   // ---------------------------------------------------------------- Drawing
   function draw(canvas, now) {

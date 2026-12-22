@@ -52,7 +52,7 @@
     const { L, me, mate, ctx, v } = P; const t = clock();
 
     const active = new Set(v.latched);
-    const at = { x: mate.tx, y: mate.ty, ground: mate.ground };
+    const at = { x: mate.tx, y: mate.ty, ground: mate.tground };
     for (const p of L.plates) if (M.pressing(me, ctx.you, p) || M.pressing(at, ctx.opp, p)) active.add(p.id);
     for (const id of L.weak) { // planks give way a moment after you land, then grow back
       const s = P.planks[id];
@@ -62,7 +62,7 @@
     P.active = active;
     for (const y of L.syncs) if (active.has(y.a) && active.has(y.b) && !v.latched.includes(y.id)) once(y.id, { type: 'latch', id: y.id });
     P.lifts = M.moveLifts(L, P.lifts, active, TICK);
-    PartnerSync.advance(mate, L, ctx.opp, { active, lifts: P.lifts }, me);
+    PartnerSync.advance(mate, L, me);
     E.moveGuards(L, P.guards, active, t, TICK);
     if (P.busted) return;
 
@@ -89,7 +89,7 @@
   }
 
   const share = PartnerSync.sender();
-  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt }, !!P.busted);
+  const sendPos = () => share(P.me, P.dir || 0, P.mate, P.ctx.live, { seed: P.v.seed, attempt: P.v.attempt });
 
   // ---------------------------------------------------------------- Drawing
   function draw(canvas) {

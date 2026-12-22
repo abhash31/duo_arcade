@@ -420,7 +420,7 @@ console.log('✓ every game has rules');
   ok(go(0, { type: 'skip' })); assert.strictEqual(s.seed, seed2); ok(go(1, { type: 'skip' })); assert.notStrictEqual(s.seed, seed2, 'both agree = new stage');
   assert.strictEqual(Tw.cleanLive(s, { p: [1, NaN, 1], seed: s.seed }), null);
   assert.deepStrictEqual(Tw.cleanLive(s, { p: [1, 2, 1], seed: s.seed, junk: 1 }), { p: [1, 2, 1, 0, 0, 0, 0], seed: s.seed });
-  assert.deepStrictEqual(Tw.cleanLive(s, { p: [1, 2, 99, 1e9, 'x', -7, 0.4], n: [5, null, 2], seed: s.seed }), { p: [1, 2, 7, 20, 0, -1, 0.4], n: [5, 0, 2], seed: s.seed }, 'odd values are tamed');
+  assert.deepStrictEqual(Tw.cleanLive(s, { p: [1, 2, 99, 1e9, 'x', -7, 0.4], n: [5, "x"], seed: s.seed }), { p: [1, 2, 7, 20, 0, -1, 0.4], n: [5], seed: s.seed }, 'odd values are tamed');
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'die' }));
   assert(s.over && s.winner === 'draw', 'team game: no single winner');
   console.log('✓ starlight climb (random stages solvable, shared hearts, stars, door, skip vote)');
@@ -725,6 +725,18 @@ console.log('✓ every game has rules');
     const g = play({ L, starts: [at, { x: at.x, y: 1.8 }], delay: 30 + (seed % 4) * 60, seed, ticks: 1200, input: (i, n) => { if (n % 20 === 0) dir[i] = [-1, 0, 0, 1][Math.floor(r() * 4)]; return { dir: dir[i], jump: r() < 0.04 }; } });
     assert(g.phones.every((p) => p.step < 0.6), 'nobody teleports');
     for (const t of g.track) for (const p of t) assert(!L.solids.some((w) => p.x + 0.75 > w.x && p.x + 0.05 < w.x + w.w && p.y + 0.75 > w.y && p.y + 0.05 < w.y + w.h), 'nobody is pushed into a wall');
+  }
+  // Your partner's box moves as smoothly on your screen as on theirs: no running ahead, sliding back or stuttering.
+  const walk = (i, n) => (i ? {} : { dir: n < 30 ? 0 : n < 90 ? 1 : n < 130 ? 0 : n < 170 ? -1 : 0, jump: n === 60 });
+  for (const delay of [40, 100, 150, 220]) for (let seed = 1; seed <= 15; seed++) {
+    const g = play({ starts: [{ x: 10, y: 1 }, { x: 30, y: 1 }], input: walk, ticks: 300, delay, jitter: 40, loss: 0, seed });
+    const real = g.track.map((t) => t[0].x); const seen = g.track.map((t) => t[1].seenX);
+    assert(Math.max(...seen) <= Math.max(...real) + 0.001, 'never shown further than they went');
+    for (let n = 2; n < 300; n++) {
+      assert(n >= 130 || seen[n] >= seen[n - 1] - 0.001, 'never slides back');
+      assert(Math.abs(seen[n] - 2 * seen[n - 1] + seen[n - 2]) < 0.07, 'no sudden change of speed');
+    }
+    assert(Math.abs(seen[299] - real[299]) < 0.01, 'ends up in the right place');
   }
   // Holding JUMP with your partner on your head: no climbing the rope up to them
   const E = require('../public/tied-engine'); const L = E.slice(E.mountain(5), 0, 1); const p = E.newPlayer({ x: 6, y: 1 }); let hops = 0;

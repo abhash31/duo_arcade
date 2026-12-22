@@ -32,11 +32,11 @@
     // Smooth the partner towards their last reported position.
 
     const active = new Set(v.latched);
-    const mateAt = { x: mate.tx, y: mate.ty, ground: mate.ground };
+    const mateAt = { x: mate.tx, y: mate.ty, ground: mate.tground };
     for (const p of L.plates) if (E.pressing(me, ctx.you, p) || E.pressing(mateAt, ctx.opp, p)) active.add(p.id);
     T.active = active;
     T.lifts = E.moveLifts(L, T.lifts, active, TICK);
-    PartnerSync.advance(mate, L, ctx.opp, { active, lifts: T.lifts }, me);
+    PartnerSync.advance(mate, L, me);
 
     if (T.boom) { // just hit spikes: short pause, then back to the start of the stage
       T.boom.t -= TICK;
@@ -70,7 +70,7 @@
   }
 
   const share = PartnerSync.sender();
-  const sendPos = () => share(T.me, T.dir || 0, T.mate, T.ctx.live, { seed: T.seed }, !!T.boom);
+  const sendPos = () => share(T.me, T.dir || 0, T.mate, T.ctx.live, { seed: T.seed });
 
   // ---------------------------------------------------------------- Drawing
   function draw(canvas, now) {

@@ -21,13 +21,13 @@ function play({ L = flat(), starts, input, ticks = 240, delay = 100, jitter = 30
       const { me, mate } = p; const cmd = { dir: 0, jump: false, ...input(p.i, n, phones) };
       const was = { x: me.x, y: me.y, vy: me.vy }; const saw = { x: mate.x, y: mate.y }; let dx;
       if (legacy) { const k = Math.hypot(mate.tx - mate.x, mate.ty - mate.y) > 3 ? 1 : 0.35; mate.x += (mate.tx - mate.x) * k; mate.y += (mate.ty - mate.y) * k; dx = mate.x - saw.x; }
-      else { Sync.advance(mate, L, 1 - p.i, { active: new Set(), lifts: [] }, me); dx = mate.dx; }
+      else { Sync.advance(mate, L, me); dx = mate.dx; }
       engine.step(L, me, p.i, cmd, TICK, { active: new Set(), lifts: [], partner: mate, partnerDx: dx });
       if (me.vy > 13 && was.vy < 5) p.jumps++;
       p.step = Math.max(p.step, Math.hypot(me.x - was.x, me.y - was.y));
       p.mateStep = Math.max(p.mateStep, Math.hypot(mate.x - saw.x, mate.y - saw.y));
       if (legacy) { if (now - p.last >= 45) { p.last = now; post(1 - p.i, { p: [me.x, me.y, me.ground ? 1 : 0] }); } }
-      else p.share(me, cmd.dir, mate, (d) => post(1 - p.i, clean(d)), {}, false);
+      else p.share(me, cmd.dir, mate, (d) => post(1 - p.i, clean(d)), {});
     }
     track.push(phones.map((p) => ({ x: p.me.x, y: p.me.y, on: p.me.on, seenX: p.mate.x, seenY: p.mate.y })));
   }
