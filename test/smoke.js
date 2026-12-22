@@ -247,6 +247,18 @@ async function act(s, action) {
   assert.strictEqual(a.latest.view.lamp, 1); assert.strictEqual(b.latest.view.lamp, 1);
   console.log('✓ lights out (live positions, lantern hand-over)');
 
+  // ---- Flood Escape: positions reach the partner, drowning resets the water for both
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'flood', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  const dive = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
+  liveGot = null;
+  a.emit('game:live', { p: [2, 1, 1], ...dive }); await wait(80);
+  assert.deepStrictEqual(liveGot && liveGot.p, [2, 1, 1], 'position relayed');
+  await act(b, { type: 'drown', ...dive });
+  assert.strictEqual(a.latest.view.hearts, 4); assert(a.latest.view.elapsed < 200, 'water starts over');
+  console.log('✓ flood escape (live positions, water reset)');
+
   // ---- Reconnect keeps you in the room
   const id = 'test-r-' + Date.now();
   const r1 = client(id);

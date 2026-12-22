@@ -4,7 +4,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'lights', 'flood']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -543,6 +543,42 @@ console.log('✓ every game has rules');
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'slip' }));
   assert(s.over && s.winner === 'draw');
   console.log('✓ lights out (random caves crossable, crystals, moonstones, shades, lantern, hearts)');
+}
+
+// ---------- Flood Escape
+{
+  const Fl = G('flood');
+  const E = require('../public/flood-engine');
+  const { check } = require('./flood-solver');
+  assert.strictEqual(JSON.stringify(E.build(6, 5)), JSON.stringify(E.build(6, 5)), 'both browsers build the same level');
+  // Every puzzle, then random levels, checked by the solver (more: node test/flood-solver.js 16).
+  for (const p of E.PIECES) assert(check(E.build(1 + Math.floor(Math.random() * 1e9), 2, p === 'gap' ? ['hatch', 'gap'] : [p, 'hatch'])).solvable, `${p} can be passed`);
+  for (let i = 0; i < 4; i++) {
+    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + i); const r = check(L); const tag = `seed ${L.seed} level ${L.level} (${L.pieces})`;
+    assert(r.solvable, `${tag} can be escaped`); assert.strictEqual(r.stuck.length, 0, `${tag} has no dead ends`); assert(!r.solo, `${tag} needs both boxes`);
+  }
+  assert(check(E.build(4, 500)).spare >= 15, 'even far up, the water leaves 15 seconds per deck');
+  // One box in the middle of the buddy lift touches both ends, but that must not start it.
+  const Lb = E.build(3, 1, ['buddy', 'hatch']); const [pa, pb] = Lb.plates; const mid = { x: (pa.x + pb.x + 0.9) / 2 - 0.4, y: pa.y, ground: true };
+  const both = E.pressedBy(Lb, mid, 0); assert(both.has(pa.id) && both.has(pb.id), 'straddles both ends');
+  assert(!E.pairHeld(Lb.syncs[0], both, new Set()), 'one box is not enough'); assert(E.pairHeld(Lb.syncs[0], new Set([pa.id]), new Set([pb.id])), 'two boxes are');
+  // Water
+  const L = E.build(3, 1, ['valves', 'hatch', 'wall']); const v = L.syncs[0].id;
+  assert.strictEqual(E.waterAt(L, 2, 0), E.START, 'calm at first'); assert(E.waterAt(L, 60, 0) > E.waterAt(L, 30, 0), 'then it rises');
+  assert.strictEqual(E.waterAt(L, 60, 0) - E.waterAt(L, 60, E.drainedBy(L, [v])), E.DRAIN, 'valves pump it back');
+  // Server rules
+  const s = Fl.create(0, 0);
+  const go = (idx, a, now = 9000) => Fl.act(s, idx, { seed: s.seed, attempt: s.attempt, ...a }, now);
+  assert(go(0, { type: 'latch', id: 'nope' }), 'unknown switch refused');
+  assert.strictEqual(Fl.view(s, 0, 5000).elapsed, 5000);
+  const old = { seed: s.seed, attempt: s.attempt };
+  ok(go(0, { type: 'drown' })); assert.strictEqual(s.hearts, 4); assert.strictEqual(Fl.view(s, 0, 9000).elapsed, 0, 'the water starts over'); assert.strictEqual(s.seed, old.seed, 'same level again');
+  assert(Fl.act(s, 1, { ...old, type: 'drown' }).quiet && s.hearts === 4, 'drowning together costs one heart');
+  ok(go(0, { type: 'exit', on: true })); assert.strictEqual(s.level, 1); ok(go(1, { type: 'exit', on: true }));
+  assert.strictEqual(s.level, 2); assert.strictEqual(s.hearts, 5); assert.notStrictEqual(s.seed, old.seed, 'new random level');
+  for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'drown' }));
+  assert(s.over && s.winner === 'draw');
+  console.log('✓ flood escape (random levels escapable, rising water, valves, hearts)');
 }
 
 console.log('\nAll unit tests passed.');
