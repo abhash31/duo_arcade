@@ -104,6 +104,7 @@
     for (const s of L.solids) if (!s.glass && s.y + s.h < H - 0.5 && s.y >= 0 && s.w > 1) box(s.x, s.y + s.h - 0.1, s.w, 0.1, tint('#4d6b88'));
     for (const s of L.glass) { box(s.x, s.y, s.w, s.h, 'rgba(150,225,255,0.24)'); g.strokeStyle = 'rgba(200,240,255,0.65)'; g.lineWidth = u * 0.05; g.strokeRect(X(s.x), Y(s.y + s.h), s.w * u, s.h * u); }
     for (const s of L.slabs) box(s.x, s.y - 0.2, s.w, 0.2, tint('#6f8ba6'));
+    window.drawObstacles(g, L, { X, Y, u });
 
     // Exit
     const d = L.door; g.save(); g.shadowColor = '#7dffb0'; g.shadowBlur = u * (0.4 + 0.15 * Math.sin(t * 3)); round(d.x + 0.1, d.y, d.w - 0.2, d.h, 0.3); g.fillStyle = '#7dffb026'; g.fill(); g.strokeStyle = '#7dffb0'; g.lineWidth = u * 0.09; g.stroke(); g.restore();

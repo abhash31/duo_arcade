@@ -125,6 +125,7 @@
         g.globalAlpha = 1;
       }
     }
+    window.drawObstacles(g, L, { X, Y, u });
     L.lifts.forEach((l, i) => {
       g.strokeStyle = '#ffffff22'; g.lineWidth = u * 0.06; g.setLineDash([u * 0.15, u * 0.15]);
       g.beginPath(); g.moveTo(X(l.x + l.w / 2), Y(l.y0)); g.lineTo(X(l.x + l.w / 2), Y(l.y1)); g.stroke(); g.setLineDash([]);
@@ -233,6 +234,24 @@
     skip.classList.toggle('on', votes[ctx.opp] && !votes[ctx.you]);
   }
   // Prison Break and Tied Together use the same three buttons (hold = JUMP is being held down).
+  // Bounce pads, air jets and conveyor belts look the same in every game.
+  window.drawObstacles = (g, L, { X, Y, u }) => {
+    const t = performance.now() / 1000;
+    for (const q of L.winds || []) {
+      const top = Y(q.y + q.h); const f = g.createLinearGradient(0, Y(q.y), 0, top); f.addColorStop(0, '#bff3ff66'); f.addColorStop(1, '#bff3ff00'); g.fillStyle = f; g.fillRect(X(q.x), top, q.w * u, q.h * u);
+      g.strokeStyle = '#e6fbffaa'; g.lineWidth = u * 0.07; g.lineCap = 'round';
+      for (let i = 0; i < Math.ceil(q.h * 1.4); i++) { const y = ((i / 1.4 + t * 3) % q.h); const x = q.x + 0.25 + ((i * 0.618) % 1) * (q.w - 0.5); g.globalAlpha = 1 - y / q.h; g.beginPath(); g.moveTo(X(x), Y(q.y + y)); g.lineTo(X(x), Y(q.y + Math.min(q.h, y + 0.5))); g.stroke(); }
+      g.globalAlpha = 1; g.fillStyle = '#cfd8e6'; g.fillRect(X(q.x + 0.1), Y(q.y + 0.1), (q.w - 0.2) * u, 0.1 * u);
+    }
+    for (const q of L.belts || []) {
+      g.fillStyle = '#20232e'; g.fillRect(X(q.x), Y(q.y), q.w * u, 0.2 * u); g.save(); g.beginPath(); g.rect(X(q.x), Y(q.y), q.w * u, 0.2 * u); g.clip(); g.strokeStyle = '#ffc44d'; g.lineWidth = u * 0.07; g.lineCap = 'round';
+      const o = ((t * 2 * q.dir) % 0.6 + 0.6) % 0.6; for (let x = q.x - 0.6 + o; x < q.x + q.w + 0.3; x += 0.6) { g.beginPath(); g.moveTo(X(x), Y(q.y - 0.03)); g.lineTo(X(x + 0.1 * q.dir), Y(q.y - 0.1)); g.lineTo(X(x), Y(q.y - 0.17)); g.stroke(); } g.restore();
+    }
+    for (const q of L.springs || []) {
+      g.strokeStyle = '#d8dcea'; g.lineWidth = u * 0.06; g.beginPath(); for (let i = 0; i <= 6; i++) g.lineTo(X(q.x + 0.15 + (i / 6) * (q.w - 0.3)), Y(q.y + (i % 2 ? 0.2 : 0.02))); g.stroke();
+      g.fillStyle = '#7dff9b'; g.beginPath(); g.roundRect(X(q.x), Y(q.y + 0.3), q.w * u, 0.13 * u, 0.06 * u); g.fill();
+    }
+  };
   window.BoxControls = { input: T.input, release, wire, paintSkip, html: CONTROLS };
 
   function best(v) {

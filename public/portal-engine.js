@@ -70,7 +70,21 @@
       },
     },
   };
-  const EASY = ['glass', 'ledge', 'apart']; const ALL = Object.keys(ROOMS);
+  ROOMS.bounce = { // the only panel on your side is up on a ledge
+    tip: 'Use the bounce pad to get up to the white panel. Steer while you fly!',
+    make(b, r) {
+      const C = 9 + r.int(3); const t = 4.4 + r.next() * 0.4; b.ceiling(C); b.start(2, 5.2); b.slab(1, t, 2); b.panel(1, t + 0.85, 'right'); b.spring(3.6, 1, t + 0.3);
+      b.glass(6.6 + r.next() * 0.6, 1, 0.4, C - 1); b.door(11, 1); if (r.chance(0.5)) b.panel(13, 1.85, 'left'); else b.panel(9.6, 1, 'up');
+    },
+  };
+  ROOMS.updraft = { // an air jet behind the glass
+    tip: 'Get past the glass, then let the air jet carry you up to the door.',
+    make(b, r) {
+      const t = 5.5 + r.int(5); const C = t + 5; b.ceiling(C); b.start(2, 3); near(b, r); b.glass(6, 1, 0.4, C - 1); b.panel(7.5, 1, 'up');
+      b.wind(8.6, 1, 1.6, t - 0.2); b.solid(10.4, 1, 2.6, t - 1); b.door(11, t);
+    },
+  };
+  const EASY = ['glass', 'ledge', 'apart', 'bounce', 'updraft']; const ALL = Object.keys(ROOMS);
 
   /* Wild rooms: ledges, glass, spikes and panels thrown together at random. Most of those can't be finished, so only seeds
      that the solver has approved are ever played (public/portal-seeds.js, made by: node test/portal-solver.js wild). */
@@ -115,13 +129,15 @@
     if (old) { const w = build(WILD[r.int(WILD.length)], level, 'wild', r.chance(0.5)); w.seed = seed; return w; }
     const name = forced || pool[r.int(pool.length)];
     const flip = r.chance(0.5) !== mirror; const mx = (x, w) => (flip ? W - x - w : x);
-    const L = { seed, level, name, hue: (seed % 12) * 30, tip: ROOMS[name].tip, solids: [], slabs: [], gates: [], lifts: [], plates: [], spikes: [], panels: [], glass: [], door: null, starts: [], ceiling: H - 1 };
+    const L = { seed, level, name, hue: (seed % 12) * 30, tip: ROOMS[name].tip, solids: [], slabs: [], gates: [], lifts: [], springs: [], winds: [], belts: [], plates: [], spikes: [], panels: [], glass: [], door: null, starts: [], ceiling: H - 1 };
     const solid = (x, y, w, h, glass = false) => { const s = { x: mx(x, w), y, w, h, glass }; L.solids.push(s); if (glass) L.glass.push(s); b.top = y + h; };
     const b = {
       top: 1, solid, glass: (x, y, w, h) => solid(x, y, w, h, true),
       ceiling: (y) => { solid(1, y, W - 2, H - y); L.ceiling = y; },
       slab: (x, y, w) => L.slabs.push({ x: mx(x, w), y, w, who: null, need: null }),
       spikes: (x, y, w) => L.spikes.push({ x: mx(x, w), y, w }),
+      spring: (x, y, up) => L.springs.push({ x: mx(x, 0.9), y, w: 0.9, power: T.bounce(up) }),
+      wind: (x, y, w, h) => L.winds.push({ x: mx(x, w), y, w, h }),
       plate: (x, y, id) => L.plates.push({ x: mx(x, 1), y, w: 1, id, who: null }),
       gate: (x, y, w, h, id) => { for (const dir of [1, -1]) L.gates.push({ x: mx(x, w), y, w, h, id, dir }); }, // solid from both sides
       // The middle of a panel on a surface, and the way it faces

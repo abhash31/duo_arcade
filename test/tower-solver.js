@@ -15,12 +15,18 @@ for (const d of [-1, 1]) {
 }
 MOVES.push([[0, 60, true]]);
 
+const FLY = []; // for pads, jets and belts
+for (const d of [-1, 1]) {
+  for (const t of [8, 16, 26, 40, 90]) FLY.push([[d, t, false], [0, 60, false]]);
+  for (const t of [8, 16, 26]) for (const wait of [0, 20, 45, 75, 110]) for (const e of [-1, 1]) FLY.push([[d, t, false], [0, wait, false], [e, 90, false]]);
+}
 const key = (p) => `${Math.round(p.x * 5)},${Math.round(p.y * 20)}`;
 
 // Resting spots directly reachable from `from`.
 function hops(L, who, from, env) {
   const out = []; const stars = new Set();
-  for (const plan of MOVES) {
+  const tricky = L.springs && L.springs.length + L.winds.length > 0 && [...L.springs, ...L.winds].some((q) => Math.abs(q.y - from.y) < 0.1 && Math.abs(q.x + q.w / 2 - from.x) < 5);
+  for (const plan of tricky ? [...MOVES, ...FLY] : MOVES) {
     const p = E.newPlayer(from);
     let first = true; let air = false;
     outer: for (const [dir, ticks, jump] of plan) {

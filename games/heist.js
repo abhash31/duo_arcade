@@ -36,6 +36,7 @@ module.exports = {
     'Guards only see where their torch points. Slip behind the curtains when one comes past.',
     'Laser curtains blink on and off. Step through while they’re off.',
     'Some lasers are off only while someone stands on the plate, so hold it for each other.',
+    'Jump over tripwires, even with the painting. Moving walkways push you along or back.',
     '🔑 Vault doors have a pink lock and a blue lock. Grab the key of your own colour (some need a jump) and take it to the door. When both keys are in, the door opens, and it stays open for the way back.',
     `You share ${HEARTS} hearts. If either of you is noticed the alarm goes off and you lose one. You both start again from the van, or from the painting’s room if you’re already carrying it.`,
     'Every museum is random and has its own one-of-a-kind masterpiece. They get longer, and security gets quicker. A finished heist wins back a heart. If you both tap 🔀, you get a different museum.',

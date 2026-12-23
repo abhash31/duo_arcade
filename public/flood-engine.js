@@ -9,7 +9,7 @@
   const VIEW_H = 19;
   const START = 0.5; // the water begins right under your feet (the first floor is at 1)
   const EASE = 12; // seconds in which it picks up speed
-  const STYLES = ['ledges', 'blocks', 'shelves', 'pillars', 'colours', 'planks', 'movers'];
+  const STYLES = ['springs', 'winds', 'belts', 'ledges', 'blocks', 'shelves', 'pillars', 'colours', 'planks', 'movers'];
   const BOOST = 'Too high for one! Jump from your partner’s head. A rope ladder drops down as soon as one of you is up.';
 
   const sectionsFor = (level) => Math.min(9, 3 + Math.ceil(level / 2));
@@ -44,8 +44,8 @@
         floor = { x: mx(x, w), y: y + 3, w }; y += 3; par += 7;
         if (kind === 'boost') kind = 'ledges';
       }
-      const open = !last && !boosts.has(i + 1) && kinds[i + 1] !== 'pillars' && kinds[i + 1] !== 'boost' && r.chance(0.5); // no deck above
-      const styles = [floor && (kind === 'pillars' || kind === 'shelves') ? r.pick(['blocks', 'colours', 'movers']) : kind];
+      const open = !last && !boosts.has(i + 1) && kinds[i + 1] !== 'pillars' && kinds[i + 1] !== 'winds' && kinds[i + 1] !== 'boost' && r.chance(0.5); // no deck above
+      const styles = [floor && (kind === 'pillars' || kind === 'shelves' || kind === 'winds') ? r.pick(['blocks', 'colours', 'movers', 'springs', 'belts']) : kind];
       const at = L.tips.length; note('', '');
       let q; let way = null;
       while (!way) { // a space where nothing fits is drawn again

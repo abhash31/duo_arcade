@@ -32,6 +32,7 @@ module.exports = {
     'High shelves: jump from your partner’s head. As soon as one of you is up, a rope ladder drops down for the other.',
     'Pink ledges hold only pink, blue ledges hold only blue. White ones are for both.',
     'Brown planks are rotten: they give way soon after you land, and come back a little later. Yellow platforms glide up and down.',
+    'Green pads bounce you high, air jets carry you up (lean out onto a ledge), and conveyor belts push you along.',
     `You share ${HEARTS} hearts. If either of you drowns you lose one, and you both start the level again. Escaping gives one back.`,
     'Every level is randomly generated. They get taller and the water gets faster. If you both tap 🔀, you get a different one.',
   ],

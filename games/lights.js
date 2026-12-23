@@ -34,6 +34,7 @@ module.exports = {
     '👀 Shades grab anyone who is in the dark. Stay inside the light while you walk through them.',
     '☀️ A sun crystal opens its gate while the lantern shines on it. Once through, your partner can stand on the plate to let you in.',
     'High walls: jump from your partner’s head, then hit the red switch.',
+    'Green pads bounce you over high walls. Conveyor belts push you along, or back, even in the dark!',
     `You share ${HEARTS} hearts. Falling on the spikes or being grabbed by a shade costs one, and you both start the cave again. Finishing a cave gives one back.`,
     'Every cave is randomly generated, and they get longer. If you both tap 🔀, you get a different one.',
   ],

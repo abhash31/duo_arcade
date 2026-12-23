@@ -161,6 +161,7 @@
       if (on) { g.fillStyle = c; g.fill(); } else { g.setLineDash([u * 0.2, u * 0.15]); g.strokeStyle = c; g.lineWidth = u * 0.05; g.stroke(); g.setLineDash([]); }
       g.globalAlpha = 1;
     }
+    window.drawObstacles(g, L, { X, Y, u });
     L.lifts.forEach((l, i) => {
       g.strokeStyle = '#ffffff22'; g.lineWidth = u * 0.06; g.beginPath(); g.moveTo(X(l.x + l.w / 2), Y(P.lifts[i])); g.lineTo(X(l.x + l.w / 2), Y(l.y1 + 1)); g.stroke();
       round(l.x, P.lifts[i] - 0.2, l.w, 0.25, 0.08); g.fillStyle = '#e8b84d'; g.fill();

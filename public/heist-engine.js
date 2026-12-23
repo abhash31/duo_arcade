@@ -61,12 +61,22 @@
       make(b, r) { b.laser(2.1, null, r.next()); b.laser(4.7, null, r.next()); },
     },
   };
+  ROOMS.slide = { // moving walkways under blinking curtains
+    w: 6.8, stops: [0.8, 3.4, 6],
+    tip: 'Moving walkways! They push you along, or back, right where the curtains blink.',
+    make(b, r) { [2.1, 4.7].forEach((x) => { b.laser(x, null, r.next()); b.belt(x - 0.7, 1.4, r.chance(0.5) ? 1 : -1); }); },
+  };
+  ROOMS.wires = { // tripwires at ankle height
+    w: 8.8, stops: [0.8, 3.2, 5.6, 8],
+    tip: 'Tripwires! Jump over them, one at a time. Yes, with the painting too.',
+    make(b) { [2, 4.4, 6.8].forEach((x) => b.wire(x)); },
+  };
   const TEAM = ['keys', 'hold', 'relay']; // rooms nobody can cross alone
   const roomsFor = (level) => Math.min(7, 2 + Math.ceil(level / 2));
 
   function build(seed, level = 1, forced = null) {
     const r = T.random(seed);
-    const L = { seed, level, hue: r.int(12) * 30, solids: [], slabs: [], gates: [], lifts: [], spikes: [], buttons: [], plates: [], keys: [], doors: [], lasers: [], cameras: [], guards: [], floors: [], rooms: [], starts: [] };
+    const L = { seed, level, hue: r.int(12) * 30, solids: [], slabs: [], gates: [], lifts: [], springs: [], winds: [], belts: [], spikes: [], buttons: [], plates: [], keys: [], doors: [], lasers: [], cameras: [], guards: [], floors: [], rooms: [], starts: [] };
     const names = Object.keys(ROOMS); let list = forced;
     if (!list) {
       const n = roomsFor(level); list = [];
@@ -92,6 +102,8 @@
         camera: (a, c, covers, phase) => L.cameras.push({ x0: x0 + a, x1: x0 + c, y, covers: covers.map((q) => x0 + q), phase, speed: Math.min(2.8, 1.7 + level * 0.1) }),
         guard: (a, c, covers, phase) => L.guards.push({ x0: x0 + a, x1: x0 + c, y, covers: covers.map((q) => x0 + q), phase, speed: Math.min(2.2, 1.4 + level * 0.07) }),
         laser: (a, plate, phase) => L.lasers.push({ x: x0 + a, y, h: 6, id: plate && id(plate), phase, period: Math.max(2.6, 3.4 - level * 0.07) }),
+        wire: (a) => L.lasers.push({ x: x0 + a, y, h: 0.45, id: null, wire: true, phase: 0, period: 1 }),
+        belt: (a, w, dir) => L.belts.push({ x: x0 + a, y, w, dir }),
         plate: (a, g) => L.plates.push({ x: x0 + a, y, w: 1, id: id(g), who: null }),
         key: (a, up, who) => L.keys.push({ x: x0 + a, y: y + up, floor: y, who, door: id('d') }), // the middle of the key
         door: (a) => { L.doors.push({ x: x0 + a, y, w: 0.6, h: 7, id: id('d') }); for (const dir of [1, -1]) L.gates.push({ x: x0 + a, y, w: 0.6, h: 7, id: id('d'), dir }); }, // solid from both sides
@@ -114,7 +126,7 @@
     return d < span ? { x: q.x0 + d, dir: 1 } : { x: q.x1 - (d - span), dir: -1 };
   }
   const hidden = (q, m) => q.covers.some((c) => Math.abs(m - c) < COVER);
-  const laserOn = (z, t, held) => (z.id ? !held.has(z.id) : (t / z.period + z.phase) % 1 < 0.52);
+  const laserOn = (z, t, held) => z.wire || (z.id ? !held.has(z.id) : (t / z.period + z.phase) % 1 < 0.52);
   // What notices this box right now: 'laser', 'camera', 'guard' or null. held = ids of plates being pressed.
   function spotted(L, p, t, held) {
     const m = mid(p);

@@ -109,6 +109,7 @@
     }
     // The one thing you can see of the other world: which of your partner's "?" platforms are real
     for (const s of theirs.slabs) if (s.ghost) text(s.fake ? '✗' : '✓', s.x + s.w / 2 + 0.5, s.y + 0.24, 0.44, s.fake ? '#ffffff66' : COLOR[ctx.opp]);
+    window.drawObstacles(g, mine, { X, Y, u });
     for (const q of mine.gates) {
       g.globalAlpha = P.active.has(q.id) ? 0.12 : 1; box(q.x, q.y, q.w, q.h, ctx.you ? '#8e7bff' : '#e2603a');
       for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(X(q.x + q.w / 2), Y(q.y + 0.5 + i), u * 0.14, 0, 7); g.fillStyle = '#ffffffaa'; g.fill(); }

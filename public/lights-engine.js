@@ -101,13 +101,25 @@
       },
     },
   };
+  // A bounce pad throws you over a wall, into a dark place full of shades.
+  ROOMS.bounce = {
+    tip: 'Bounce over the wall! Shades wait on the other side, so whoever has the lantern goes first.',
+    w: () => 12,
+    make(b, f, r) { b.floor(0, 12); b.spring(2.4 + r.next() * 0.4, f, 4.2); b.solid(4.6, f, 1, 3.2 + r.next() * 0.3); b.shade(6.6, 3.4); },
+  };
+  // Conveyor belts through the dark.
+  ROOMS.slide = {
+    tip: 'The floor moves, and shades grab anyone in the dark. Keep walking, side by side!',
+    w: () => 12.4,
+    make(b, f, r) { b.floor(0, 12.4); for (const x of [2.2, 6.2]) b.belt(x, f, 2.6, r.chance(0.6) ? -1 : 1); b.shade(2, 7.6); },
+  };
   const BLOCKERS = ['shadow', 'sun', 'wall', 'perch']; // rooms the lantern can't cross without help
-  const EASY = ['light', 'shadow', 'shade', 'wall', 'sun', 'tower', 'marsh'];
+  const EASY = ['light', 'shadow', 'shade', 'wall', 'sun', 'tower', 'marsh', 'bounce', 'slide'];
   const roomsFor = (level) => Math.min(6, 2 + Math.ceil(level / 2));
 
   function build(seed, level = 1, forced = null) {
     const r = T.random(seed);
-    const L = { seed, level, hue: r.int(12) * 30, solids: [], slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [], shades: [], suns: [], spots: [], rooms: [], floors: [], door: null, starts: [] };
+    const L = { seed, level, hue: r.int(12) * 30, solids: [], slabs: [], gates: [], lifts: [], springs: [], winds: [], belts: [], plates: [], buttons: [], spikes: [], shades: [], suns: [], spots: [], rooms: [], floors: [], door: null, starts: [] };
     const names = level <= 1 ? EASY : Object.keys(ROOMS);
     let list = forced;
     if (!list) {
@@ -135,6 +147,8 @@
           if (s.kind) s.need = `slab${n++}`;
           L.slabs.push(s);
         },
+        spring: (dx, y, up) => L.springs.push({ x: x0 + dx, y, w: 0.9, power: T.bounce(up) }),
+        belt: (dx, y, dw, dir) => L.belts.push({ x: x0 + dx, y, w: dw, dir }),
         gate: (dx, h, g) => L.gates.push({ x: x0 + dx, y: fy, w: 0.6, h, id: id(g), dir: 1 }),
         plate: (dx, y, g) => L.plates.push({ x: x0 + dx, y, w: 1, id: id(g), who: null }),
         button: (dx, y, g) => L.buttons.push({ x: x0 + dx, y, w: 0.8, id: id(g) }),

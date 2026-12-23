@@ -16,7 +16,7 @@ function rob(L, { alone = false, patience = 40 } = {}) {
     q.p.forEach((p, i) => {
       if (alone && i === 1) return;
       const want = dirs[i]; const stuck = want && Math.abs(p.vx) < 0.5 && p.ground && q.stuck?.[i] > 6;
-      E.step(L, p, i, { dir: want, jump: !!stuck }, DT, { active, carrying: q.carrying, partner: q.p[1 - i] });
+      E.step(L, p, i, { dir: want, jump: !!stuck || (!!want && p.ground && L.lasers.some((z) => z.wire && (z.x - p.x - 0.4) * want > 0 && (z.x - p.x - 0.4) * want < 1.35)) }, DT, { active, carrying: q.carrying, partner: q.p[1 - i] });
       q.stuck = q.stuck || [0, 0]; q.stuck[i] = want && Math.abs(p.vx) < 0.5 ? q.stuck[i] + 1 : 0; // a step in the floor: jump
     });
     q.t += DT;

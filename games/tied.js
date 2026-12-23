@@ -1,46 +1,57 @@
-// Tied Together: a co-op climb. Two boxes on one stretchy rope, going up an endless random mountain.
-// Each browser moves its own box; the server owns the mountain's seed, hearts, keys and the last camp reached.
+// Tied Together: a co-op rope puzzle. Two boxes on one rope, going through random levels from left to right.
+// Each browser moves its own box; the server owns the level seed, the clock for the blades, hearts, keys, buttons,
+// the last checkpoint and who is at the door.
+const Engine = require('../public/tied-engine');
 const { clean } = require('./live');
+const fresh = require('./fresh');
+
 const HEARTS = 5;
 
-function newMountain(s) {
-  s.seed = 1 + Math.floor(Math.random() * 2 ** 31);
-  s.keys = [false, false]; // pink's and blue's key for the next camp
+function restart(s) { // both back to the last checkpoint; keys and buttons are kept
+  s.attempt += 1;
+  s.at = [s.room, s.room]; // how far each of you has come during this attempt
+  s.door = [false, false];
+}
+function newLevel(s, now) {
+  s.map = fresh(s, (seed) => Engine.build(seed, s.level));
+  s.room = 0;
+  s.keys = [false, false]; // pink's and blue's
+  s.latched = [];
   s.skip = [false, false];
   s.slip = null;
-  s.attempt += 1;
-  s.at = [s.camp, s.camp]; // highest camp each box has stood on during this attempt
+  s.startedAt = now;
+  restart(s);
 }
 
 module.exports = {
   title: 'Tied Together',
-  blurb: 'One rope, two climbers, an endless mountain.',
+  blurb: 'One rope, two keys, one door. Hang on to each other!',
   noResign: true,
   coop: true,
   rules: [
-    'You’re the pink box and the blue box, tied together with one stretchy rope, climbing a mountain that never ends. Every part of it is randomly generated.',
+    'You’re the pink box and the blue box, tied together with one short rope. Find both keys, then go through the door together.',
     'Three buttons: ◀ ▶ and JUMP (or the arrow keys and Space).',
-    'Most ledges are too high for one box. Stand still and let your partner jump up from your head.',
-    'Then it’s your turn: jump and HOLD JUMP to climb the rope up to your partner.',
-    'Whoever stands on something is the anchor and holds the other’s weight, so stay put while your partner is dangling! If nobody is standing, you both fall.',
-    'While you hang from the rope, press ◀ ▶ to swing, and let go of JUMP at the right moment to land.',
-    'Pink ledges hold only pink, blue ledges hold only blue. The other one has to hang from the rope, or stand on their partner’s head.',
-    `You share ${HEARTS} hearts. Falling into the mist or touching thorns costs one, you both go back to the last camp, and both keys are put back.`,
-    'Every level hides a pink 🔑 and a blue 🔑. You can only pick up the one in your own colour, and the next camp stays locked until you both have yours. Missed one? Climb back down and get it.',
-    'Camps ⛺ are your checkpoints: get both boxes onto one to finish the level. You win back a heart, and the mist rises below you.',
-    'Ledges get smaller and thornier the higher you go. If you both tap 🔀, you get a different mountain from the same camp.',
+    'Whoever stands on something holds the other one’s weight. So step off an edge and dangle: that’s how you reach keys and buttons down in a pit. If nobody is standing, you both fall!',
+    'While you hang: ◀ ▶ to swing, and hold JUMP to climb up the rope.',
+    'Or let your partner do the work: when they walk away from the edge, they haul you up. They can also carry you along underneath a bridge.',
+    'Pink keys are for pink, blue keys for blue. The bars in that room open as soon as you have the key.',
+    'Pink ledges and bridges hold only pink, blue ones hold only blue. White ones are for both.',
+    'Too high or too wide? Jump from your partner’s head.',
+    'Bars with a plate stay open only while somebody stands on it. Round blades hurt, so wait for the right moment.',
+    `You share ${HEARTS} hearts. Thorns and blades cost one, and you both go back to the last flag 🚩. Keys and buttons stay done. Finishing a level gives a heart back.`,
+    'Every level is randomly generated, and they get longer. If you both tap 🔀, you get a different one.',
   ],
 
-  create() {
-    const s = { camp: 0, hearts: HEARTS, attempt: 0, winner: null, over: false };
-    newMountain(s);
+  create(_round, now = Date.now()) {
+    const s = { level: 1, hearts: HEARTS, attempt: 0, winner: null, over: false };
+    newLevel(s, now);
     return s;
   },
 
-  view(s) {
+  view(s, _idx, now = Date.now()) {
     return {
-      seed: s.seed, attempt: s.attempt, camp: s.camp, hearts: s.hearts, maxHearts: HEARTS, keys: s.keys,
-      skip: s.skip, slip: s.slip, turn: null, winner: s.winner, over: s.over,
+      seed: s.seed, attempt: s.attempt, level: s.level, room: s.room, hearts: s.hearts, maxHearts: HEARTS, keys: s.keys, latched: s.latched,
+      door: s.door, elapsed: now - s.startedAt, skip: s.skip, slip: s.slip, turn: null, winner: s.winner, over: s.over,
     };
   },
 
@@ -52,32 +63,39 @@ module.exports = {
     return live && { ...live, seed: s.seed, attempt: s.attempt };
   },
 
-  act(s, idx, a = {}) {
-    if (s.over) return 'This climb is over.';
+  act(s, idx, a = {}, now = Date.now()) {
+    if (s.over) return 'This game is over.';
     if (a.seed !== s.seed || a.attempt !== s.attempt) return { quiet: true }; // from before the last fall
     switch (a.type) {
-      case 'camp': { // "I'm standing on camp i"
-        if (a.i !== s.camp + 1 || !s.keys[0] || !s.keys[1]) return { quiet: true };
+      case 'flag': // "I'm in room i"
+        if (!Number.isInteger(a.i) || a.i <= s.at[idx] || a.i >= s.map.rooms.length) return { quiet: true };
         s.at[idx] = a.i;
-        if (s.at[0] < a.i || s.at[1] < a.i) return { quiet: true };
-        s.camp = a.i;
-        s.hearts = Math.min(HEARTS, s.hearts + 1);
-        s.keys = [false, false]; // the next level has its own pair
+        if (Math.min(...s.at) <= s.room) return { quiet: true };
+        s.room = Math.min(...s.at);
         return null;
-      }
       case 'key': // you can only ever pick up your own
         if (s.keys[idx]) return { quiet: true };
-        s.keys[idx] = true;
+        s.keys = [...s.keys]; s.keys[idx] = true;
+        return null;
+      case 'latch':
+        if (!s.map.buttons.some((b) => b.id === a.id)) return 'Unknown button.';
+        if (s.latched.includes(a.id)) return { quiet: true };
+        s.latched = [...s.latched, a.id];
+        return null;
+      case 'door':
+        if (!s.keys[0] || !s.keys[1]) return { quiet: true };
+        s.door = [...s.door]; s.door[idx] = !!a.on;
+        if (s.door[0] && s.door[1]) { s.level += 1; s.hearts = Math.min(HEARTS, s.hearts + 1); newLevel(s, now); }
         return null;
       case 'slip':
         s.hearts -= 1;
-        s.slip = { by: idx, how: a.how === 'thorns' ? 'thorns' : 'mist' };
+        s.slip = { by: idx, how: a.how === 'blade' ? 'blade' : 'thorns' };
         if (s.hearts <= 0) { s.over = true; s.winner = 'draw'; } // co-op: nobody wins or loses alone
-        else { s.attempt += 1; s.at = [s.camp, s.camp]; s.keys = [false, false]; }
+        else restart(s);
         return null;
       case 'skip':
-        s.skip[idx] = !s.skip[idx];
-        if (s.skip[0] && s.skip[1]) newMountain(s);
+        s.skip = [...s.skip]; s.skip[idx] = !s.skip[idx];
+        if (s.skip[0] && s.skip[1]) newLevel(s, now);
         return null;
       default:
         return 'Unknown move.';

@@ -11,6 +11,7 @@ for (const d of [-1, 1]) {
   PLANS.push([[d, 80, 1]]);
 }
 PLANS.push([[0, 60, 1]]);
+const FLY = []; for (const d of [-1, 1]) for (const t of [30, 45, 60, 120]) FLY.push([[d, t, 0], [0, 60, 0]]); // over a bounce pad
 const key = (p) => `${Math.round(p.x * 4)},${Math.round(p.y * 10)}`;
 
 // frozen: 0 or 1 = that box isn't there and the other has the lantern (the cave must then be impossible)
@@ -45,7 +46,7 @@ function solve(L, { frozen = null, limit = 30000, room = null, lamp: first = 0 }
       if (who === frozen) continue;
       const mate = s.p[1 - who]; if (mate.riding) continue; // never step out from under your partner
       const heldByMate = press(mate, 1 - who);
-      for (const plan of PLANS) {
+      for (const plan of L.springs.some((q) => Math.abs(q.x - s.p[who].x) < 4) ? [...PLANS, ...FLY] : PLANS) {
         const p = T.newPlayer(s.p[who]); let lamp = s.lamp; let loose = s.loose; let air = false; let ok = true; let first = true;
         run: for (const [dir, n, jump] of plan) for (let k = 0; k < n; k++) {
           const lantern = E.mid(lamp === who ? p : mate);

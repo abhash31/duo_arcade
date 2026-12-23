@@ -225,7 +225,7 @@ async function act(s, action) {
   assert.strictEqual(a.latest.view.chances, 4); assert.strictEqual(a.latest.view.attempt, run.attempt + 1);
   console.log('✓ prison break (live positions, lockdown)');
 
-  // ---- Tied Together: positions reach the partner, both at a camp = saved
+  // ---- Tied Together: positions reach the partner, both at a flag = saved
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);
   ({ code } = await emit(a, 'room:create', { game: 'tied', name: 'Asha' }));
   await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
@@ -234,9 +234,9 @@ async function act(s, action) {
   a.emit('game:live', { p: [5, 1, 1], ...rope }); await wait(80);
   assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [5, 1, 1], 'position relayed');
   await act(a, { type: 'key', ...rope }); assert.deepStrictEqual(b.latest.view.keys, [a.latest.you === 0, a.latest.you === 1]); await act(b, { type: 'key', ...rope });
-  await act(a, { type: 'camp', i: 1, ...rope }); assert.strictEqual(b.latest.view.camp, 0);
-  await act(b, { type: 'camp', i: 1, ...rope }); assert.strictEqual(a.latest.view.camp, 1);
-  console.log('✓ tied together (live positions, keys, camp saved)');
+  await act(a, { type: 'flag', i: 1, ...rope }); assert.strictEqual(b.latest.view.room, 0);
+  await act(b, { type: 'flag', i: 1, ...rope }); assert.strictEqual(a.latest.view.room, 1);
+  console.log('✓ tied together (live positions, keys, flag saved)');
 
   // ---- Lights Out: positions and the lantern reach the partner
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);

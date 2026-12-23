@@ -160,6 +160,7 @@
       g.fillStyle = 'rgba(255,246,184,0.42)'; g.beginPath(); g.moveTo(X(s.x), Y(q.y + 0.95)); g.lineTo(X(to), Y(q.y + 1.8)); g.lineTo(X(to), Y(q.y)); g.lineTo(X(s.x), Y(q.y + 0.7)); g.fill();
       round(s.x - 0.35, q.y, 0.7, 1.05, 0.12); g.fillStyle = '#4c5fa8'; g.fill(); box(s.x - 0.42, q.y + 1, 0.84, 0.16, '#28336b'); box(s.x - 0.28, q.y + 1.12, 0.56, 0.16, '#28336b'); box(s.x + s.dir * 0.18 - 0.05, q.y + 0.68, 0.1, 0.15, '#fff');
     }
+    window.drawObstacles(g, L, { X, Y, u });
     for (const z of L.lasers) {
       if (!seen(z.x)) continue;
       const on = E.laserOn(z, t, P.held); const soon = !z.id && !on && !E.laserOn(z, t - 0.0001, P.held) && E.laserOn(z, t + 0.35, P.held);

@@ -109,7 +109,7 @@
       const both = (fn) => L.worlds.forEach(fn);
       L.entries.push({ x: mx(3.2, SIZE), y: f });
       if (s.kind === 'climb') { // the same space, but a different way up in each world
-        const kinds = L.worlds.map((q) => { let way = null; while (!way) way = T.climb(r, q, s, { styles: ['ledges', 'blocks', 'shelves', 'pillars'] }); q.tips[k] = 'Two worlds, two different ways up. See you at the top!'; return way.style; });
+        const kinds = L.worlds.map((q) => { let way = null; while (!way) way = T.climb(r, q, s, { styles: ['ledges', 'blocks', 'shelves', 'pillars', 'springs', 'winds', 'belts'] }); q.tips[k] = 'Two worlds, two different ways up. See you at the top!'; return way.style; });
         L.pieces.push(`~${kinds}`); return;
       }
       L.pieces.push(name);

@@ -107,6 +107,7 @@
       round(s.x, s.y - 0.28, s.w, 0.28, 0.1);
       if (on) { g.fillStyle = s.kind ? '#ffd84d' : '#e9e2ff'; g.fill(); } else if (!s.kind) { g.setLineDash([u * 0.2, u * 0.15]); g.strokeStyle = '#e9e2ff88'; g.lineWidth = u * 0.05; g.stroke(); g.setLineDash([]); }
     }
+    window.drawObstacles(g, L, { X, Y, u });
     for (const q of L.gates) {
       g.globalAlpha = P.on.has(q.id) ? 0.15 : 1;
       for (let i = 0; i < 3; i++) box(q.x + 0.05 + i * 0.2, q.y, 0.1, q.h, '#ffb84d');

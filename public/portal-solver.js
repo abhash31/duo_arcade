@@ -13,11 +13,11 @@ function solve(L, { max = 60000 } = {}) {
   function moves(k, portals, active, conf) {
     const at = `${conf}#${k}`; if (links.has(at)) return links.get(at);
     const out = new Set(); let died = false;
-    const run = (dir, jump, hold, later, after) => {
+    const run = (dir, jump, hold, later, after, pause = 0) => {
       const p = E.newPlayer(cells.get(k)); let warped = 0;
       for (let n = 0; n < 260; n++) {
         if (p.warps && !warped) warped = n;
-        const d = p.warps ? (after === null ? 0 : after) : n < hold ? dir : later;
+        const d = p.warps ? (after === null ? 0 : after) : n < hold ? dir : n < hold + pause ? 0 : later;
         E.step(L, p, 0, { dir: d, jump: jump && n === 0 }, DT, { active, portals });
         if (p.dead) { died = true; break; }
         if (n > Math.min(hold, 14) && p.ground && !(p.warps && after && n < warped + 12)) { // landed or stopped: let go and settle
@@ -30,6 +30,8 @@ function solve(L, { max = 60000 } = {}) {
     const go = (...a) => { if (run(...a, null)) for (const s of [-1, 1]) run(...a, s); };
     for (const d of [-1, 1]) { go(d, false, 6, 0); go(d, false, 999, 0); go(d, true, 999, 0); go(d, true, 9, 0); go(d, true, 18, 0); go(d, true, 12, -d); }
     go(0, true, 0, 0); go(0, false, 0, 0);
+    if (L.winds.length) for (const d of [-1, 1]) for (const h of [8, 16, 26]) for (const e of [-1, 1]) for (const pause of [60, 110]) run(d, false, h, e, null, pause); // ride the air jet, then lean out
+    if (L.springs.length) for (const d of [-1, 1]) for (const h of [10, 18, 26]) for (const e of [-1, 1]) for (const pause of [0, 12]) run(d, false, h, e, null, pause);
     links.set(at, out); if (died) out.died = true;
     return out;
   }

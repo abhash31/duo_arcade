@@ -136,7 +136,7 @@
       L.floors.push(f); L.entries.push({ x: mx(3.2, SIZE), y: f });
       if (q.kind === 'climb') { // a stairwell, sometimes with rotten planks
         const plank = (s, style) => { if (style === 'planks') { s.need = `weak${L.weak.length}`; s.weak = true; L.weak.push(s.need); } };
-        let way = null; while (!way) way = T.climb(r, L, q, { styles: ['ledges', 'blocks', 'shelves', 'pillars', 'planks'], make: plank });
+        let way = null; while (!way) way = T.climb(r, L, q, { styles: ['ledges', 'blocks', 'shelves', 'pillars', 'planks', 'springs', 'winds', 'belts'], make: plank });
         L.pieces.push(`~${way.style}`); L.tips.push(T.CLIMBS[way.style]); return;
       }
       const piece = chosen[k];

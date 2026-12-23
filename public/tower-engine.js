@@ -9,6 +9,8 @@
   // Tuning the puzzles rely on: one box alone clears a 2-tile ledge but not 3; from a partner's head it clears 3.
   // A flat jump crosses about 4 tiles, so 5 tiles of spikes can't be jumped.
   const GRAV = 40; const JUMP = 14; const SPEED = 5.2; const ACCEL = 60; const LIFT_SPEED = 2.6;
+  const BELT = 2; const GUST = 5.5; // speed of conveyor belts and air jets
+  const bounce = (rise) => Math.sqrt(2 * GRAV * rise); // how hard a pad has to push to send you this high
   const PINK = 0; const BLUE = 1;
 
   function rng(seed) { // mulberry32
@@ -161,8 +163,28 @@
 
   // Can a box get from one ledge to another in one jump? Tries it with the real movement; returns the time it took, or 0.
   // It has to work in at least three different ways, so no jump ever needs a perfect take-off.
+  // By bounce pad or air jet: walk in from either side, fly, and steer to the next ledge.
+  function fly(L, who, a, b, env) {
+    const via = a.spring || a.wind; const mid = via.x + via.w / 2 - SIZE / 2; const goal = b.x + b.w / 2 - SIZE / 2; let wins = 0; let best = 0;
+    for (const x of [mid - 1.5, mid + 1.5, mid - 1.1, mid + 1.1]) {
+      if (x < a.x - 0.3 || x > a.x + a.w - 0.5) continue;
+      for (const late of [0, 8]) {
+        const p = newPlayer({ x, y: a.y }); let up = 0;
+        for (let i = 0; i < 260; i++) {
+          if (up || (a.spring && p.vy > 5)) up++;
+          if (a.wind && p.y > b.y + 0.1) up++;
+          const to = up > late ? goal : mid; const d = to - p.x;
+          step(L, p, who, { dir: Math.abs(d) < 0.12 ? 0 : Math.sign(d), jump: false }, 1 / 60, env);
+          if (p.dead) break;
+          if (up && p.ground) { if (Math.abs(p.y - b.y) < 0.03) { wins++; best = best || i / 60; } break; }
+        }
+      }
+    }
+    return wins >= 2 ? best : 0;
+  }
   function hop(L, who, a, b, lifts = null) {
     const env = { active: hop.all, partner: null, partnerDx: 0, lifts: lifts || L.lifts.map((l) => l.y0) };
+    if (a.spring || a.wind) return fly(L, who, a, b, env);
     const goal = b.x + b.w / 2 - SIZE / 2; const lo = a.x + 0.05; const hi = Math.max(lo, a.x + a.w - SIZE - 0.05);
     const near = Math.max(lo, Math.min(hi, goal)); let wins = 0; let best = 0;
     for (const x of [near, near + 1.2, near - 1.2, b.x - SIZE - 0.15, b.x + b.w + 0.15, b.x - SIZE - 0.9, b.x + b.w + 0.9, lo, hi]) {
@@ -187,7 +209,9 @@
     ledges: 'Jump your way up, any way you like.', blocks: 'Mind your head! Go around the blocks.', shelves: 'Up you go, from side to side.',
     pillars: 'Climb the pillars.',
     planks: 'Rotten planks! They give way soon after you land, so keep moving.', movers: 'Wait for the moving platform, then ride it up.', colours: 'Everybody has their own way up. White ledges are for both.',
+    springs: 'Walk onto the bounce pad and steer while you fly!', winds: 'Step into the air jet, ride it up, then lean out onto a ledge.', belts: 'The ledges are conveyor belts. Keep walking or you slide off!',
   };
+  const STYLES = ['ledges', 'blocks', 'shelves', 'pillars', 'colours', 'springs', 'winds', 'belts'];
   const flat = (r, who) => ({ y: 0, w: r.range(1.3, 2.7), who });
   const clash = (e, o) => Math.abs(e.y - o.y) < 0.6 && overlap(e.x - 0.15, e.x + e.w + 0.15, o.x, o.x + o.w);
   function route(r, q, style, who, other = []) { // ledges from the floor to the hole, not yet tested
@@ -217,12 +241,13 @@
     out.push(end);
     return out;
   }
-  function climb(r, L, q, { styles = ['ledges', 'blocks', 'shelves', 'pillars', 'colours'], make = null } = {}) {
+  function climb(r, L, q, { styles = STYLES, make = null } = {}) {
     const floor = q.floor || { x: q.first ? 1 : q.from < 0 ? 3 : 1, y: q.y, w: q.first ? W - 2 : W - 4 };
     const roof = q.open ? null : { x: q.to < 0 ? 3 : 1, y: q.y + q.h, w: W - 4 };
     for (let tries = 0; tries < 60; tries++) {
-      const style = tries > 45 ? 'ledges' : r.pick(q.from === q.to || q.floor ? styles.filter((x) => x !== 'pillars') : styles); const mark = [L.solids.length, L.slabs.length, L.lifts.length];
-      const undo = () => { L.solids.length = mark[0]; L.slabs.length = mark[1]; L.lifts.length = mark[2]; };
+      const style = tries > 45 ? 'ledges' : r.pick(q.from === q.to || q.floor ? styles.filter((x) => x !== 'pillars') : styles); const mark = [L.solids.length, L.slabs.length, L.lifts.length]; for (const k of ['springs', 'winds', 'belts']) L[k] = L[k] || [];
+      const more = [L.springs.length, L.winds.length, L.belts.length];
+      const undo = () => { [L.springs.length, L.winds.length, L.belts.length] = more; L.solids.length = mark[0]; L.slabs.length = mark[1]; L.lifts.length = mark[2]; };
       const lists = [route(r, q, style, style === 'colours' ? 0 : null)]; if (style === 'colours') lists.push(route(r, q, style, 1, lists[0].slice(0, -1)));
       if (style === 'colours') {
         lists[1].pop(); lists[1].push(lists[0][lists[0].length - 1]);
@@ -233,6 +258,21 @@
         const list = lists[0]; if (list.length < 3) continue;
         const k = r.int(list.length - 2); list[k].glide = list[k + 1].y; list.splice(k + 1, 1);
       }
+      const base = { ...floor }; const list0 = lists[0];
+      if (style === 'springs') { // a pad on the floor or on a ledge throws you two steps up
+        if (list0.length < 3) continue;
+        const k = q.floor && q.floor.w < 2.6 ? r.int(list0.length - 2) : r.int(list0.length - 1) - 1; const e = k < 0 ? base : list0[k]; const goal = list0[k + 2];
+        if (k >= 0) { const c = e.x + e.w / 2; e.w = Math.max(e.w, 2.6); e.x = Math.max(1, Math.min(W - 1 - e.w, c - e.w / 2)); }
+        const pad = { x: Math.max(e.x + 0.1, Math.min(e.x + e.w - 1, goal.x + goal.w / 2 - 0.45 + r.range(-2, 2))), y: e.y, w: 0.9, power: bounce(goal.y - e.y + r.range(0.7, 1.1)) };
+        L.springs.push(pad); e.spring = pad; list0.splice(k + 1, 1);
+      }
+      if (style === 'winds') { // an air jet from the floor past the first ledges
+        if (list0.length < 3 || q.floor) continue;
+        const k = 1 + r.int(Math.min(3, list0.length - 2)); const goal = list0[k]; const side = r.chance(0.5) ? -1 : 1; const x = side < 0 ? goal.x - 1.9 : goal.x + goal.w + 0.3;
+        if (x < base.x + 0.2 || x + 1.6 > base.x + base.w - 0.2) continue;
+        base.wind = { x, y: q.y, w: 1.6, h: goal.y - q.y + 0.7 }; L.winds.push(base.wind); list0.splice(0, k);
+      }
+      if (style === 'belts') list0.slice(0, -1).forEach((e) => { e.w = Math.min(3.4, e.w + 0.7); e.x = Math.min(e.x, W - 1 - e.w); L.belts.push({ x: e.x, y: e.y, w: e.w, dir: r.chance(0.5) ? 1 : -1 }); });
       const drawn = new Set();
       for (const list of lists) list.forEach((e, i) => {
         if (drawn.has(e)) return; drawn.add(e); const top = i === list.length - 1;
@@ -244,7 +284,7 @@
       if (style === 'ledges') for (let i = 0; i < extra; i++) { const w = r.range(1, 2); L.slabs.push({ x: r.range(1, W - 1 - w), y: q.y + r.range(1.5, q.h - 1.6), w, who: null, need: null }); }
       let time = 0; let ok = true;
       lists.forEach((list, k) => {
-        const way = [...(q.first || q.floor ? [] : [{ x: q.from < 0 ? 1.1 : W - 2.8, y: q.y - 2, w: 1.7 }]), floor, ...list, ...(roof ? [roof] : [])];
+        const way = [...(q.first || q.floor ? [] : [{ x: q.from < 0 ? 1.1 : W - 2.8, y: q.y - 2, w: 1.7 }]), base, ...list, ...(roof ? [roof] : [])];
         for (let i = 1; ok && i < way.length; i++) { const from = way[i - 1]; const t = hop(L, style === 'colours' ? k : 0, from.glide ? { ...from, y: from.glide } : from, way[i], from.glide ? L.lifts.map((l) => l.y1) : null); if (t) { if (!k) time += t; } else ok = false; }
       });
       if (ok) return { style, lists, time, hops: lists[0].length + 1 };
@@ -351,6 +391,7 @@
     if (env.swing) p.vx += input.dir * env.swing * dt; // hanging from a rope: momentum, with a gentle push
     else p.vx = Math.abs(want - p.vx) <= dv ? want : p.vx + Math.sign(want - p.vx) * dv;
     p.x += p.vx * dt + (p.on === 'partner' && Math.abs(env.partnerDx) < 0.5 ? env.partnerDx : 0);
+    if (L.belts && p.ground) for (const q of L.belts) if (Math.abs(p.y - q.y) < 0.03 && overlap(p.x + 0.2, p.x + SIZE - 0.2, q.x, q.x + q.w)) p.x += q.dir * BELT * dt; // conveyor belts
     for (const s of walls) {
       if (overlap(p.y + 0.02, p.y + SIZE - 0.02, s.y, s.y + s.h) && overlap(p.x, p.x + SIZE, s.x, s.x + s.w)) {
         p.x = x0 + SIZE / 2 < s.x + s.w / 2 ? s.x - SIZE : s.x + s.w;
@@ -359,7 +400,9 @@
     }
 
     // Up / down
-    p.vy = Math.max(-(env.maxFall || 16), p.vy - GRAV * dt);
+    const jet = L.winds && L.winds.find((q) => p.x + SIZE / 2 > q.x && p.x + SIZE / 2 < q.x + q.w && p.y >= q.y - 0.1 && p.y < q.y + q.h);
+    if (jet) p.vy = p.vy > GUST ? p.vy - GRAV * dt : Math.min(GUST, p.vy + 60 * dt); // an air jet carries you up
+    else p.vy = Math.max(-(env.maxFall || 16), p.vy - GRAV * dt);
     p.y += p.vy * dt;
     p.ground = false;
     const wasOn = p.on;
@@ -394,6 +437,10 @@
       }
     }
 
+    if (L.springs && p.ground) for (const q of L.springs) if (Math.abs(p.y - q.y) < 0.03 && overlap(p.x + 0.25, p.x + SIZE - 0.25, q.x, q.x + q.w)) { // bounce pads
+      p.vy = q.power; p.ground = false; p.on = null; p.coyote = 0; p.buffer = 0;
+    }
+
     for (const s of L.spikes) {
       if (overlap(p.x + 0.15, p.x + SIZE - 0.15, s.x, s.x + s.w) && p.y < s.y + 0.4 && p.y > s.y - (s.top ? 0.05 : 0.5)) p.dead = true;
     }
@@ -410,6 +457,6 @@
 
   return {
     W, H, SIZE, GRAV, PINK, BLUE, PIECES: Object.keys(PIECES), EASY, build, step, moveLifts, newPlayer,
-    under, pressing, plan, climb, shell, stairs, hop, shift, tone, random, glide, CLIMBS, touchingButton, inDoor, touchingStar, overlap, rng,
+    under, pressing, plan, climb, shell, stairs, hop, shift, tone, random, glide, bounce, CLIMBS, CLIMB_STYLES: STYLES, touchingButton, inDoor, touchingStar, overlap, rng,
   };
 });
