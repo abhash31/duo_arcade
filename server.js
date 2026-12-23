@@ -353,7 +353,7 @@ setInterval(() => {
   for (const room of rooms.values()) {
     const game = GAMES[room.game];
     if (!game.beat || !room.state || room.players.length < 2) continue;
-    try { const news = game.beat(room.state, now); if (news) io.to(room.code).emit('game:live', news); } catch (e) { console.error(e); }
+    try { const news = game.beat(room.state, now); if (news) io.to(room.code).emit('game:live', news); if (game.changed && game.changed(room.state, now)) sendState(room); } catch (e) { console.error(e); }
   }
 }, 60).unref();
 
