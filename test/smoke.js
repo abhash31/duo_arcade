@@ -250,6 +250,17 @@ async function act(s, action) {
   await act(b, { type: 'caught', how: 'police', ...flee }); assert.strictEqual(a.latest.view.hearts, 4); assert.strictEqual(a.latest.view.attempt, flee.attempt + 1);
   console.log('✓ rooftop run (live positions, flag, caught)');
 
+  // ---- Monster Maze: positions reach the partner, and both hear the same steps of the monster
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'maze', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  const mz = { seed: a.latest.view.seed }; const steps = [[], []]; liveGot = null; const hear = [a, b].map((c, i) => { const f = (d) => { if (d.m) steps[i].push(...d.m); }; c.on('game:live', f); return f; });
+  a.emit('game:live', { p: [5, 1, 5], ...mz }); await wait(80); assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [5, 1, 5], 'position relayed');
+  for (let k = 0; k < 70; k++) { for (const c of [a, b]) c.emit('game:live', { p: [5, 1, 1], ...mz }); await wait(100); }
+  assert(steps[0].length > 1, 'the monster wakes up and walks'); assert.deepStrictEqual(steps[0], steps[1], 'the same for both'); [a, b].forEach((c, i) => c.off('game:live', hear[i]));
+  await act(b, { type: 'caught', ...mz }); assert.strictEqual(a.latest.view.hearts, 4);
+  console.log('✓ monster maze (live positions, the monster walks the same way for both)');
+
   // ---- Lights Out: positions and the lantern reach the partner
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);
   ({ code } = await emit(a, 'room:create', { game: 'lights', name: 'Asha' }));

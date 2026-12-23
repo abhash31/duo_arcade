@@ -87,7 +87,7 @@
       const now = clock(); const on = me.on === 'partner';
       const key = [dir, me.ground, on].join();
       if (now - last < (key === mood ? EVERY - 4 : 12)) return;
-      const p = [near(me.x), near(me.y), (me.ground ? GROUND : 0) | (on ? RIDING : 0), near(me.vx), me.ground ? 0 : near(me.vy), dir, on ? near(me.x - mate.x) : 0];
+      const p = [near(me.x), near(me.y), (me.ground ? GROUND : 0) | (on ? RIDING : 0) | (me.run ? 4 : 0), near(me.vx), me.ground ? 0 : near(me.vy), dir, on ? near(me.x - mate.x) : 0];
       const msg = p.join() + Object.values(tag).join();
       if (msg === sent && now - last < 400) return;
       last = now; sent = msg; mood = key;

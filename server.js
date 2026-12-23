@@ -31,6 +31,7 @@ const GAMES = {
   prison: require('./games/prison'),
   tied: require('./games/tied'),
   chase: require('./games/chase'),
+  maze: require('./games/maze'),
   lights: require('./games/lights'),
   flood: require('./games/flood'),
   worlds: require('./games/worlds'),
@@ -267,7 +268,7 @@ io.on('connection', (socket) => {
     const idx = room.players.findIndex((p) => p.clientId === socket.data.clientId);
     if (!game.liveOk || !game.liveOk(room.state, idx)) return;
     if (game.cleanLive) { // position updates (the co-op platformers)
-      const clean = game.cleanLive(room.state, data);
+      const clean = game.cleanLive(room.state, data, idx);
       if (clean) socket.to(room.code).volatile.emit('game:live', clean);
       return;
     }
@@ -345,6 +346,16 @@ setInterval(() => {
     } catch (e) { console.error(e); }
   }
 }, 500).unref();
+
+// Games with something that moves by itself (Monster Maze) tell both players about it as it happens.
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    const game = GAMES[room.game];
+    if (!game.beat || !room.state || room.players.length < 2) continue;
+    try { const news = game.beat(room.state, now); if (news) io.to(room.code).emit('game:live', news); } catch (e) { console.error(e); }
+  }
+}, 60).unref();
 
 setInterval(() => {
   const now = Date.now();
