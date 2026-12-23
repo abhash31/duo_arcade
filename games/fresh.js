@@ -1,7 +1,7 @@
 // Picks the next random level so that it feels different from the last few: it draws a handful of seeds and keeps the one
 // that shares the least with what you just played (its puzzles, its shapes and its colour).
-const ALWAYS = ['boost', 'airlock']; // in every Flood Escape level
-const parts = (map) => (map.pieces || (map.rooms ? map.rooms.map((r) => r.name) : [map.name])).filter((p) => !ALWAYS.includes(p) || !map.speed);
+const ALWAYS = ['boost', 'airlock']; // in every Flood Escape level (and the lever in every Rooftop Run)
+const parts = (map) => (map.pieces || (map.rooms ? map.rooms.map((r) => r.name) : [map.name])).filter((p) => p !== 'lever' && (!ALWAYS.includes(p) || !map.speed));
 
 module.exports = function fresh(s, build, { tries = 10 } = {}) {
   s.recent = s.recent || [];

@@ -238,6 +238,18 @@ async function act(s, action) {
   await act(b, { type: 'flag', i: 1, ...rope }); assert.strictEqual(a.latest.view.room, 1);
   console.log('✓ tied together (live positions, keys, flag saved)');
 
+  // ---- Rooftop Run: positions reach the partner, a flag needs both, being caught sends both back
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'chase', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  const flee = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
+  liveGot = null;
+  a.emit('game:live', { p: [5, 1, 1], ...flee }); await wait(80);
+  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [5, 1, 1], 'position relayed');
+  await act(a, { type: 'flag', i: 1, ...flee }); await act(b, { type: 'flag', i: 1, ...flee }); assert.strictEqual(a.latest.view.room, 1);
+  await act(b, { type: 'caught', how: 'police', ...flee }); assert.strictEqual(a.latest.view.hearts, 4); assert.strictEqual(a.latest.view.attempt, flee.attempt + 1);
+  console.log('✓ rooftop run (live positions, flag, caught)');
+
   // ---- Lights Out: positions and the lantern reach the partner
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);
   ({ code } = await emit(a, 'room:create', { game: 'lights', name: 'Asha' }));

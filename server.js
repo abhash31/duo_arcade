@@ -30,6 +30,7 @@ const GAMES = {
   tower: require('./games/tower'),
   prison: require('./games/prison'),
   tied: require('./games/tied'),
+  chase: require('./games/chase'),
   lights: require('./games/lights'),
   flood: require('./games/flood'),
   worlds: require('./games/worlds'),
