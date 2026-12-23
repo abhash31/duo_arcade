@@ -14,9 +14,9 @@ module.exports = { check };
 if (require.main === module) { // node test/flood-solver.js [count] [first]
   const n = Number(process.argv[2]) || 20; const from = Number(process.argv[3]) || 0; const t0 = Date.now(); let bad = 0; const seen = {}; let least = 99;
   for (let i = from; i < from + n; i++) {
-    const L = E.build(300 + i * 7001, 1 + (i % 10)); const r = check(L); least = Math.min(least, r.spare);
+    const L = E.build(300 + i * 7001, 1 + ((i * 7) % 20)); const r = check(L); least = Math.min(least, r.spare);
     L.pieces.forEach((p) => { seen[p] = (seen[p] || 0) + 1; });
-    if (!r.solvable || r.stuck.length || r.solo || r.spare < 1.3) { bad++; console.log('✗', L.seed, L.level, L.pieces.join('+'), JSON.stringify({ solvable: r.solvable, stuck: r.stuck.length, eg: r.stuck.slice(0, 2), solo: r.solo, spare: r.spare })); }
+    if (!r.solvable || r.stuck.length || r.solo || r.spare < 1.2) { bad++; console.log('✗', L.seed, L.level, L.pieces.join('+'), JSON.stringify({ solvable: r.solvable, stuck: r.stuck.length, eg: r.stuck.slice(0, 2), solo: r.solo, spare: r.spare })); }
   }
   console.log(`${n - bad}/${n} levels OK in ${((Date.now() - t0) / 1000).toFixed(1)}s, water leaves at least ${least}x a quick climb ${JSON.stringify(seen)}`);
 }

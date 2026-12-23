@@ -38,6 +38,7 @@ module.exports = {
     'High walls: jump from your partner’s head, then hit the red switch to drop a ladder.',
     'Electric floors catch you like a guard would, and the planks above them give way soon after you land.',
     'In the stairwells: green pads bounce you high, air jets carry you up (lean out onto a ledge), and conveyor belts push you along.',
+    'Every level is a little harder than the last: quicker guards and searchlights, taller lasers and longer prisons.',
     'Every prison is randomly generated and gets taller and faster as you go. If you both tap 🔀, you get a different one.',
   ],
 

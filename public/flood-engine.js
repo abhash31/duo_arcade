@@ -12,13 +12,13 @@
   const STYLES = ['springs', 'winds', 'belts', 'ledges', 'blocks', 'shelves', 'pillars', 'colours', 'planks', 'movers'];
   const BOOST = 'Too high for one! Jump from your partner’s head. A rope ladder drops down as soon as one of you is up.';
 
-  const sectionsFor = (level) => Math.min(9, 3 + Math.ceil(level / 2));
+  const sectionsFor = (level) => Math.min(11, 3 + Math.ceil(level / 2));
   // The water gets to the top in this many times the time a quick, faultless pair needs. Less every level.
-  const slackFor = (level) => Math.max(1.35, 2.1 - level * 0.08);
+  const slackFor = (level) => Math.max(1.22, 1.85 - level * 0.05);
 
   function build(seed, level = 1, forced = null) {
-    const r = T.random(seed); const n = forced ? forced.length : sectionsFor(level);
-    const L = { seed, level, W, H: 0, hue: r.int(12) * 30, floors: [], solids: [], slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [], stars: [], weak: [], spots: [], entries: [], tips: [], pieces: [], door: null, starts: [] };
+    const hard = T.heat(level); const r = T.random(seed); const n = forced ? forced.length : sectionsFor(level);
+    const L = { seed, level, hold: 0.7 - 0.2 * hard, W, H: 0, hue: r.int(12) * 30, floors: [], solids: [], slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [], stars: [], weak: [], spots: [], entries: [], tips: [], pieces: [], door: null, starts: [] };
     // What comes when: never the same kind twice in a row, and one to three places where you need each other's head.
     const kinds = forced ? [...forced] : []; const pool = level <= 1 ? STYLES.filter((x) => x !== 'planks') : STYLES;
     while (kinds.length < n) { const c = r.pick(pool); if (!kinds.slice(-2).includes(c)) kinds.push(c); }
@@ -51,7 +51,7 @@
       while (!way) { // a space where nothing fits is drawn again
         q = { y, h: 5 + r.int(5), from, to: styles[0] === 'pillars' ? -from : r.chance(0.5) ? -1 : 1, first: first && !floor, floor, open };
         const mark = L.solids.length; if (!open) deck(y + q.h, q.to);
-        way = T.climb(r, L, q, { styles, make: plank });
+        way = T.climb(r, L, q, { styles, make: plank, hard });
         if (!way) L.solids.length = mark;
       }
       L.tips[at] = T.CLIMBS[way.style]; L.pieces[at] = way.style;
@@ -63,7 +63,7 @@
     L.entries.push({ x: from < 0 ? 3.2 : W - 3.2 - SIZE, y });
     L.H = y + 6; L.door = { x: from < 0 ? 10.4 : 1.6, y, w: 2, h: 2.4 };
     L.solids.push({ x: 0, y: 0, w: 1, h: L.H }, { x: W - 1, y: 0, w: 1, h: L.H }, { x: 1, y: L.H - 1, w: W - 2, h: 1 });
-    L.par = par + 2; L.speed = Math.max(0.3, Math.min(1.1, (y - START) / (L.par * slackFor(level) - EASE / 2)));
+    L.par = par + 2; L.speed = Math.max(0.3, Math.min(1.4, (y - START) / (L.par * slackFor(level) - EASE / 2)));
     return L;
   }
 

@@ -34,6 +34,7 @@ module.exports = {
     'Brown planks are rotten: they give way soon after you land, and come back a little later. Yellow platforms glide up and down.',
     'Green pads bounce you high, air jets carry you up (lean out onto a ledge), and conveyor belts push you along.',
     `You share ${HEARTS} hearts. If either of you drowns you lose one, and you both start the level again. Escaping gives one back.`,
+    'Every level is a little harder than the last: narrower ledges, planks that drop sooner and faster water.',
     'Every level is randomly generated. They get taller and the water gets faster. If you both tap 🔀, you get a different one.',
   ],
 

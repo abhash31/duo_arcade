@@ -44,7 +44,7 @@ if (require.main === module) { // node test/prison-solver.js [count] [first]
   const n = Number(process.argv[2]) || 20; const from = Number(process.argv[3]) || 0; const t0 = Date.now();
   let bad = 0; const seen = {};
   for (let i = from; i < from + n; i++) {
-    const L = E.build(500 + i * 6151, 1 + (i % 7));
+    const L = E.build(500 + i * 6151, 1 + ((i * 7) % 20));
     const r = check(L);
     const dark = L.lights.every((l) => crossLight(L, l) && crossLight(L, l, true));
     L.pieces.forEach((p) => { seen[p] = (seen[p] || 0) + 1; });

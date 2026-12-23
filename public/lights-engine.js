@@ -9,7 +9,7 @@
   const { SIZE } = T;
   // How far the lantern reaches, in tiles. Both limits lean in the players' favour: crystals and shades count as lit out to
   // the faint edge of the light, but moonstones only vanish when they are well inside it.
-  const LIGHT = 3.9; const BRIGHT = 3.2;
+  const LIGHT = 3.9; const DIM = 0.6; /* how much smaller the light gets by level 15 */ const BRIGHT = 3.2;
   const SUN = 2; // how close the lantern must be to wake a sun crystal
 
   // Each room is drawn from its own left edge at floor height f, and returns nothing; `w` is its width.
@@ -115,11 +115,11 @@
   };
   const BLOCKERS = ['shadow', 'sun', 'wall', 'perch']; // rooms the lantern can't cross without help
   const EASY = ['light', 'shadow', 'shade', 'wall', 'sun', 'tower', 'marsh', 'bounce', 'slide'];
-  const roomsFor = (level) => Math.min(6, 2 + Math.ceil(level / 2));
+  const roomsFor = (level) => Math.min(8, 2 + Math.ceil(level / 2));
 
   function build(seed, level = 1, forced = null) {
-    const r = T.random(seed);
-    const L = { seed, level, hue: r.int(12) * 30, solids: [], slabs: [], gates: [], lifts: [], springs: [], winds: [], belts: [], plates: [], buttons: [], spikes: [], shades: [], suns: [], spots: [], rooms: [], floors: [], door: null, starts: [] };
+    const r = T.random(seed); const hard = T.heat(level);
+    const L = { seed, level, light: LIGHT - DIM * hard, hue: r.int(12) * 30, solids: [], slabs: [], gates: [], lifts: [], springs: [], winds: [], belts: [], plates: [], buttons: [], spikes: [], shades: [], suns: [], spots: [], rooms: [], floors: [], door: null, starts: [] };
     const names = level <= 1 ? EASY : Object.keys(ROOMS);
     let list = forced;
     if (!list) {
@@ -143,7 +143,7 @@
         pit: (dx, dw) => { ground(x0 + dx, dw, fy); L.floors.pop(); L.spikes.push({ x: x0 + dx, y: fy, w: dw }); },
         solid: (dx, y, dw, h) => L.solids.push({ x: x0 + dx, y, w: dw, h }),
         slab: (dx, y, dw, o) => {
-          const s = { x: x0 + dx, y, w: dw, who: o.who ?? null, kind: o.kind || null, need: o.need ? id(o.need) : null };
+          const slim = o.kind && dw < 2 ? dw * 0.2 * hard : 0; const s = { x: x0 + dx + slim / 2, y, w: dw - slim, who: o.who ?? null, kind: o.kind || null, need: o.need ? id(o.need) : null };
           if (s.kind) s.need = `slab${n++}`;
           L.slabs.push(s);
         },
@@ -157,7 +157,7 @@
         spot: (dx, y) => L.spots.push({ x: x0 + dx, y }),
       };
       // From level 3 some moonstones only hold one colour, so the lantern has to change hands.
-      room.make(b, fy, r, level >= 3 && r.chance(0.5) ? r.int(2) : null, w);
+      room.make(b, fy, r, level >= 3 && r.chance(0.4 + 0.5 * hard) ? r.int(2) : null, w);
       L.rooms.push({ name, x: x0, w, y: fy, tip: room.tip });
       x += w;
     });
@@ -178,13 +178,13 @@
     for (const id of held) on.add(id);
     for (const s of L.suns) if (Math.hypot(lantern.x - s.x, lantern.y - s.y) < SUN) on.add(s.id);
     for (const s of L.slabs) {
-      if (s.kind === 'light' ? toSlab(lantern, s) < LIGHT : s.kind === 'dark' && toSlab(lantern, s) >= BRIGHT) on.add(s.need);
+      if (s.kind === 'light' ? toSlab(lantern, s) < L.light : s.kind === 'dark' && toSlab(lantern, s) >= BRIGHT) on.add(s.need);
     }
     return on;
   }
   const inShade = (L, p, lantern) => {
     const m = mid(p);
-    return Math.hypot(m.x - lantern.x, m.y - lantern.y) > LIGHT && L.shades.some((s) => m.x > s.x && m.x < s.x + s.w && m.y < s.y + 6);
+    return Math.hypot(m.x - lantern.x, m.y - lantern.y) > L.light && L.shades.some((s) => m.x > s.x && m.x < s.x + s.w && m.y < s.y + 6);
   };
   // Walking into your partner hands over the lantern. You must step apart before it can change hands again.
   const touching = (a, b) => Math.abs(a.x - b.x) < 0.85 && Math.abs(a.y - b.y) < 0.5;

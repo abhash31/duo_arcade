@@ -26,7 +26,7 @@
     dangle(b, x, f, who) {
       const { r } = b; const w = r.range(3, 3.6); b.ground(x, 0.6, f); x += 0.6; b.pit(x, w, f);
       b.key(who, x + r.range(0.8, w - 0.8), f - r.range(3.6, 4.3)); b.ground(x + w, 4.4, f); b.bars(x + w + 2.6, f, who);
-      if (b.level > 2 && r.chance(0.6)) b.blade([x + 0.7, f - 2], [x + w - 0.7, f - 2], r.range(3.2, 4.2));
+      if (b.level > 2 && r.chance(0.5 + 0.5 * b.hard)) b.blade([x + 0.7, f - 2], [x + w - 0.7, f - 2], r.range(3.2, 4.2));
       b.tip('One stands still at the edge, the other steps off and hangs from the rope. Hold JUMP to climb back up.');
       return [x + w + 4.4, f];
     },
@@ -56,13 +56,13 @@
     // Three high: boost your partner, then climb the rope or let them haul you up. Sometimes twice.
     wall(b, x, f) {
       const { r } = b; b.ground(x, 1.2, f); x += 1.2;
-      for (let k = 0; k < (b.level > 3 && r.chance(0.5) ? 2 : 1); k++) { f += 3; const w = r.range(2.2, 3.2); b.ground(x, w, f); x += w; }
+      for (let k = 0; k < (b.level > 8 && r.chance(0.6) ? 3 : b.level > 3 && r.chance(0.6) ? 2 : 1); k++) { f += 3; const w = r.range(2.2, 3.2 - 0.6 * b.hard); b.ground(x, w, f); x += w; }
       b.tip('Boost your partner up from your head. Then they walk on and haul you up, or you hold JUMP to climb the rope.');
       return [x, f];
     },
     // Wider than one box can jump. Jump from your partner's head; they follow, fall short, and the rope catches them.
     leap(b, x, f) {
-      const { r } = b; b.ground(x, 0.6, f); x += 0.6; const w = r.range(4.6, 5.1); b.pit(x, w, f); b.ground(x + w, 1.6, f);
+      const { r } = b; b.ground(x, 0.6, f); x += 0.6; const w = r.range(4.6 + 0.35 * b.hard, 5.1); b.pit(x, w, f); b.ground(x + w, 1.6, f);
       b.tip('Too wide for one. Leap from your partner’s head! They jump after you, and the rope catches them.');
       return [x + w + 1.6, f];
     },
@@ -75,7 +75,7 @@
     // A peg in the middle that only holds one colour. The other one swings from it.
     swing(b, x, f) {
       const { r } = b; b.ground(x, 0.6, f); x += 0.6; const a = r.range(2.2, 2.7); const c = r.range(2.2, 2.7); const w = a + 0.9 + c; b.pit(x, w, f);
-      const who = r.int(2); b.slab(x + a, f + r.range(1.2, 1.9), 0.9, who); b.ground(x + w, 1.4, f);
+      const who = r.int(2); b.slab(x + a, f + r.range(1.2, 1.9), 0.9 - 0.15 * b.hard, who); b.ground(x + w, 1.4, f);
       b.tip(`Only ${who ? 'blue' : 'pink'} can stand on the peg. The other one jumps, hangs from it and swings across.`);
       return [x + w + 1.4, f];
     },
@@ -88,30 +88,30 @@
     },
     // Stepping stones in pink and blue. Whoever slips dangles from the other.
     stones(b, x, f) {
-      const { r } = b; b.ground(x, 0.6, f); x += 0.6; const n = 4 + r.int(b.level > 3 ? 3 : 2); const gap = r.range(1.5, 1.75); const w = 0.7 + n * gap; b.pit(x, w, f); const first = r.int(2);
-      for (let k = 0; k < n; k++) b.slab(x + 0.9 + k * gap, f + r.range(-0.4, 0.5), 1, (k + first) % 2);
+      const { r } = b; b.ground(x, 0.6, f); x += 0.6; const n = 4 + r.int(b.level > 3 ? 3 : 2) + (b.level > 9 ? 1 : 0); const gap = r.range(1.5, 1.75) + 0.2 * b.hard; const w = 0.7 + n * gap; b.pit(x, w, f); const first = r.int(2);
+      for (let k = 0; k < n; k++) b.slab(x + 0.9 + k * gap, f + r.range(-0.4, 0.5), 1 - 0.2 * b.hard, (k + first) % 2);
       b.ground(x + w, 1.4, f); b.tip('Everyone has their own stones. Go one at a time: whoever stands still can catch the other.');
       return [x + w + 1.4, f];
     },
     // Gaps with a blade going up and down in them.
     chop(b, x, f) {
       const { r } = b; b.ground(x, 0.6, f); x += 0.6;
-      for (let k = 0; k < (b.level > 4 ? 2 : 1); k++) { const w = r.range(2.6, 3.2); b.pit(x, w, f); b.blade([x + w / 2, f - 3], [x + w / 2, f + 3.2], r.range(2.8, 3.8)); b.ground(x + w, 2.6, f); x += w + 2.6; }
+      for (let k = 0; k < (b.level > 10 ? 3 : b.level > 4 ? 2 : 1); k++) { const w = r.range(2.6, 3.2); b.pit(x, w, f); b.blade([x + w / 2, f - 3], [x + w / 2, f + 3.2], r.range(2.8, 3.8)); b.ground(x + w, 2.6, f); x += w + 2.6; }
       b.tip('Watch the blade, then jump one at a time.');
       return [x, f];
     },
   };
   const KEYED = ['stack', 'dangle', 'cave', 'tow']; const HANG = ['dangle', 'cave', 'tow'];
   const PLAIN = ['wall', 'leap', 'button', 'swing', 'split', 'stones', 'chop', 'tow']; const EASY = ['wall', 'button', 'stones', 'leap'];
-  const roomsFor = (level) => Math.min(6, 3 + Math.floor((level - 1) / 2));
+  const roomsFor = (level) => Math.min(8, 3 + Math.floor((level - 1) / 2));
 
   // forced = [[room, key colour or null], ...], for the tests
   function build(seed, level = 1, forced = null) {
-    const r = T.random(seed);
+    const r = T.random(seed); const hard = T.heat(level);
     const L = { seed, level, hue: r.int(12) * 30, solids: [], slabs: [], gates: [], lifts: [], spikes: [], plates: [], buttons: [], blades: [], keys: [], rooms: [], pieces: [], floors: [] };
     let n = 0; let tip = '';
     const b = {
-      r, level, id: (k) => `${k}${n++}`, tip: (t) => { tip = t; },
+      r, level, hard, id: (k) => `${k}${n++}`, tip: (t) => { tip = t; },
       solid: (x, y, w, h) => L.solids.push({ x, y, w, h }),
       spot: (x, w, y) => L.floors.push({ x, y, w }), // just for drawing the top edge
       ground: (x, w, y) => { L.solids.push({ x, y: y - 26, w, h: 26 }); L.floors.push({ x, y, w }); },
@@ -122,7 +122,7 @@
       plate: (x, y, id) => L.plates.push({ id, x, y, w: 1, who: null }),
       button: (x, y) => { const id = `button${n++}`; L.buttons.push({ id, x, y }); return id; },
       key: (who, x, y) => { L.keys[who] = { who, x, y }; },
-      blade: (from, to, period) => L.blades.push({ from, to, period, phase: r.next() }),
+      blade: (from, to, period) => L.blades.push({ from, to, period: period * (1.05 - 0.3 * hard), phase: r.next() }),
     };
 
     // Which rooms, and where the two keys are. At least one key has to be fished out by somebody on the rope.

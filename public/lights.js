@@ -137,7 +137,7 @@
       const q = k.createRadialGradient(X(x), Y(y), r * u * 0.55, X(x), Y(y), r * u); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(1, 'rgba(0,0,0,0)');
       k.fillStyle = q; k.beginPath(); k.arc(X(x), Y(y), r * u, 0, 7); k.fill();
     };
-    hole(c.x, c.y, E.LIGHT + 0.06 * Math.sin(t * 9), 1);
+    hole(c.x, c.y, P.L.light + 0.06 * Math.sin(t * 9), 1);
     for (const p of [me, mate]) hole(p.x + SIZE / 2, p.y + SIZE / 2, 1.3, 0.75);
     main.drawImage(d, 0, 0);
 
@@ -158,7 +158,7 @@
     for (const s of L.shades) { // eyes that keep out of the light
       for (let i = 0; i < s.w * 1.4; i++) {
         const x = s.x + 0.4 + ((i * 1.7 + Math.sin(t * 0.7 + i * 5) * 0.4) % (s.w - 0.6)); const y = s.y + 0.7 + ((i * 1.3) % 2.6) + 0.1 * Math.sin(t * 2 + i);
-        if (Math.hypot(x - c.x, y - c.y) < E.LIGHT || (t * 0.4 + i * 0.37) % 1 > 0.93) continue;
+        if (Math.hypot(x - c.x, y - c.y) < P.L.light || (t * 0.4 + i * 0.37) % 1 > 0.93) continue;
         box(x - 0.16, y, 0.1, 0.13, '#ff4d6d'); box(x + 0.08, y, 0.1, 0.13, '#ff4d6d');
       }
     }

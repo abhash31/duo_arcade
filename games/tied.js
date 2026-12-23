@@ -40,6 +40,7 @@ module.exports = {
     'Bars with a plate stay open only while somebody stands on it. Round blades hurt, so wait for the right moment.',
     `You share ${HEARTS} hearts. Thorns and blades cost one, and you both go back to the last flag 🚩. Keys and buttons stay done. Finishing a level gives a heart back.`,
     'Every level is randomly generated, and they get longer. If you both tap 🔀, you get a different one.',
+    'Every level is a little harder than the last: smaller stones, faster blades, higher walls and more rooms.',
   ],
 
   create(_round, now = Date.now()) {

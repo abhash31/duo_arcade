@@ -29,11 +29,12 @@ module.exports = {
     'Three buttons: ◀ ▶ and JUMP (or the arrow keys and Space).',
     'Buttons usually change your partner’s world: they open doors and build platforms over there. Whatever gets opened stays open.',
     'Codes: the sign by your door shows a symbol, but the blocks are in your partner’s world. Tell them what you see, and they jump up into the right block. Apples stand for a number, and colours for their name.',
-    'Three signs together must be entered from left to right.',
+    'Several signs together must be entered from left to right.',
     'Platforms with a “?” may be fake. Only your partner can see which of yours are real (✓).',
     'Green pads bounce you high, air jets carry you up (lean out onto a ledge), and conveyor belts push you along.',
     `You share ${HEARTS} hearts. A wrong block or a fall on the spikes costs one. After a wrong block the code changes; after a fall you restart that floor.`,
     'Get both of you into the door at the top to finish the level and win a heart back.',
+    'Every level is a little harder than the last: narrower ledges and longer codes.',
     'Every level is randomly generated, and they get taller. If you both tap 🔀, you get a different one.',
   ],
 

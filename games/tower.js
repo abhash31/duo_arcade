@@ -31,6 +31,7 @@ module.exports = {
     `You share ${HEARTS} hearts. Touching spikes costs one, sends you back to the very start of the stage and resets the red switches. Your partner stays where they are, but they may have to come back down to help you up again! Finishing a stage gives one heart back.`,
     'Green pads bounce you high, air jets carry you up (lean out onto a ledge), and conveyor belts push you along.',
     'Collect the stars for a higher team score: pink stars for pink, blue for blue, gold for either. They’re optional.',
+    'Every level is a little harder than the last: narrower ledges, higher steps, more rooms and spikes where you walk.',
     'Don’t like a stage? If you both tap 🔀, you get a new one. How high can you two climb?',
   ],
 

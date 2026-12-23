@@ -26,16 +26,16 @@
       b(o).tip('Your way looks clear… for now. Buttons here change your partner’s world.');
     },
     // Each of you reads a code that only your partner can enter.
-    code(b, f, r) {
+    code(b, f, r, hard, long) {
       const style = Object.keys(STYLES)[r.int(3)];
       for (const w of [0, 1]) {
         b(w).gate(8.2, f, `c${w}`);
-        b(w).code(`c${w}`, 6.4, f + 4.35, style, 1);
+        const len = 1 + (long && r.chance(0.7) ? long : 0); b(w).code(`c${w}`, 6.4 - 0.4 * (len - 1), f + 4.35, style, len);
         b(w).tip('Tell your partner what your door shows. They jump into the right block, and you do the same for them.');
       }
     },
     // A longer one: one reads three signs in order, the other hits the blocks.
-    order(b, f, r) {
+    order(b, f, r, hard, long) {
       const reader = r.int(2); const style = Object.keys(STYLES)[r.int(3)];
       b(reader).gate(8.2, f, 'o'); b(1 - reader).gate(8.2, f, 'o');
       b(reader).code('o', 5.6, f + 3, style, 3);
@@ -43,12 +43,12 @@
       b(1 - reader).tip('Your partner sees three signs. Jump into the blocks in that order.');
     },
     // Some platforms are fake, and only your partner can see which.
-    ghost(b, f, r) {
+    ghost(b, f, r, hard) {
       for (const w of [0, 1]) {
         b(w).spikes(4.2, f, 5.4);
         for (let i = 0; i < 3; i++) {
           const real = r.int(2);
-          for (const k of [0, 1]) b(w).slab(4.4 + i * 1.7, f + (k ? 2 : 0.8), 1.6, { ghost: true, fake: k !== real });
+          for (const k of [0, 1]) b(w).slab(4.4 + i * 1.7 + 0.22 * hard, f + (k ? 2 : 0.8), 1.6 - 0.44 * hard, { ghost: true, fake: k !== real });
         }
         b(w).tip('Some “?” platforms are fake. The ✓ and ✗ you see are for your PARTNER, so tell them. They can see yours!');
       }
@@ -89,10 +89,10 @@
     },
   };
   const EASY = ['cross', 'code', 'split', 'favour', 'terrain'];
-  const floorsFor = (level) => Math.min(5, 2 + Math.floor(level / 2));
+  const floorsFor = (level) => Math.min(6, 2 + Math.floor(level / 2.5));
 
   function build(seed, level = 1, forced = null) {
-    const r = T.random(seed);
+    const r = T.random(seed); const hard = T.heat(level); const long = hard > 0.6 ? 2 : hard > 0.2 ? 1 : 0; // extra signs to read
     const n = forced ? forced.length : floorsFor(level); const plan = T.plan(r, n, { tallest: 8 }); const { H } = plan;
     const names = level <= 1 ? EASY : Object.keys(PIECES); const list = forced ? [...forced] : [];
     while (list.length < n) { // no puzzle twice in a row, and never the same one more than twice
@@ -109,7 +109,7 @@
       const both = (fn) => L.worlds.forEach(fn);
       L.entries.push({ x: mx(3.2, SIZE), y: f });
       if (s.kind === 'climb') { // the same space, but a different way up in each world
-        const kinds = L.worlds.map((q) => { let way = null; while (!way) way = T.climb(r, q, s, { styles: ['ledges', 'blocks', 'shelves', 'pillars', 'springs', 'winds', 'belts'] }); q.tips[k] = 'Two worlds, two different ways up. See you at the top!'; return way.style; });
+        const kinds = L.worlds.map((q) => { let way = null; while (!way) way = T.climb(r, q, s, { styles: ['ledges', 'blocks', 'shelves', 'pillars', 'springs', 'winds', 'belts'], hard }); q.tips[k] = 'Two worlds, two different ways up. See you at the top!'; return way.style; });
         L.pieces.push(`~${kinds}`); return;
       }
       L.pieces.push(name);
@@ -135,7 +135,7 @@
           },
         };
       };
-      PIECES[name](b, f, r);
+      PIECES[name](b, f, r, hard, long);
       if (k === 0) L.starts = [{ x: mx(1.3, SIZE), y: f }, { x: mx(2.3, SIZE), y: f }];
       if (!last) {
         both((q) => T.stairs(r, f, false, (x, y, w) => q.slabs.push({ x: mx(x, w), y, w, who: null, need: null }), (x, y, w, h) => q.solids.push({ x: mx(x, w), y, w, h })));

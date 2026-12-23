@@ -89,7 +89,7 @@ module.exports = { solve, solveRooms };
 if (require.main === module) { // node test/lights-solver.js [count] [first]
   const n = Number(process.argv[2]) || 20; const from = Number(process.argv[3]) || 0; const t0 = Date.now(); let bad = 0; const seen = {}; let most = 0;
   for (let i = from; i < from + n; i++) {
-    const L = E.build(700 + i * 3571, 1 + (i % 9)); const r = solveRooms(L);
+    const L = E.build(700 + i * 3571, 1 + ((i * 7) % 20)); const r = solveRooms(L);
     const alone = [0, 1].some((k) => solve(L, { frozen: k, limit: 1500 }).ok);
     L.rooms.forEach((q) => { seen[q.name] = (seen[q.name] || 0) + 1; }); most = Math.max(most, r.tried);
     if (!r.ok || alone) { bad++; console.log('✗', L.seed, L.level, L.rooms.map((q) => `${q.name}@${q.x}`).join('+'), JSON.stringify({ ...r, alone })); }

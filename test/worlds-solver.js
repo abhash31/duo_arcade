@@ -26,7 +26,7 @@ module.exports = { check };
 if (require.main === module) { // node test/worlds-solver.js [count] [first]
   const n = Number(process.argv[2]) || 20; const from = Number(process.argv[3]) || 0; const t0 = Date.now(); let bad = 0; const seen = {};
   for (let i = from; i < from + n; i++) {
-    const L = E.build(400 + i * 5381, 1 + (i % 8)); const r = check(L);
+    const L = E.build(400 + i * 5381, 1 + ((i * 7) % 20)); const r = check(L);
     L.pieces.forEach((p) => { seen[p] = (seen[p] || 0) + 1; });
     if (!r.solvable || r.stuck.length || r.solo || !r.hits) { bad++; console.log('✗', L.seed, L.level, L.pieces.join('+'), JSON.stringify({ solvable: r.solvable, stuck: r.stuck.length, eg: r.stuck.slice(0, 2), solo: r.solo, hits: r.hits })); }
   }

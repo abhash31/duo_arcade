@@ -92,7 +92,7 @@ module.exports = { rob };
 if (require.main === module) { // node test/heist-solver.js [count] [first]
   const n = Number(process.argv[2]) || 20; const from = Number(process.argv[3]) || 0; const t0 = Date.now(); let bad = 0; const seen = {}; let long = 0;
   for (let i = from; i < from + n; i++) {
-    const L = E.build(600 + i * 4289, 1 + (i % 16)); const r = rob(L); const alone = rob(L, { alone: true, patience: 8 }).ok; long = Math.max(long, r.secs || 0);
+    const L = E.build(600 + i * 4289, 1 + ((i * 7) % 20)); const r = rob(L); const alone = rob(L, { alone: true, patience: 8 }).ok; long = Math.max(long, r.secs || 0);
     L.rooms.forEach((q) => { seen[q.name] = (seen[q.name] || 0) + 1; });
     if (!r.ok || alone) { bad++; console.log('✗', L.seed, L.level, L.rooms.map((q) => q.name).join('+'), JSON.stringify({ ...r, alone })); }
   }

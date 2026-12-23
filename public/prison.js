@@ -5,7 +5,7 @@
   const { W, SIZE, VIEW_H } = E;
   const esc = (s) => window.esc(s);
   const COLOR = ['#ff7eb6', '#4da3ff'];
-  const TICK = 1 / 60; const PLANK_HOLD = 0.7; const PLANK_BACK = 1.8;
+  const TICK = 1 / 60; const PLANK_BACK = 1.8;
   const HOW = { guard: 'was spotted by a guard', light: 'was caught in the searchlight', laser: 'tripped a laser', floor: 'touched the electric floor' };
   const P = { v: null, ctx: null, L: null, run: null };
   const colorOf = (who) => (who === null || who === undefined ? '#f2efe6' : COLOR[who]);
@@ -57,7 +57,7 @@
     for (const id of L.weak) { // planks give way a moment after you land, then grow back
       const s = P.planks[id];
       if (s !== undefined) { P.planks[id] = s + TICK; if (s > PLANK_BACK) delete P.planks[id]; }
-      if (!(P.planks[id] > PLANK_HOLD)) active.add(id);
+      if (!(P.planks[id] > L.hold)) active.add(id);
     }
     P.active = active;
     for (const y of L.syncs) if (active.has(y.a) && active.has(y.b) && !v.latched.includes(y.id)) once(y.id, { type: 'latch', id: y.id });
@@ -156,7 +156,7 @@
     }
     for (const s of L.slabs) {
       const on = !s.need || P.active.has(s.need);
-      const c = s.weak ? '#c98f4e' : '#c9d2da'; const wobble = s.weak && P.planks[s.need] < PLANK_HOLD ? 0.04 * Math.sin(t * 60) : 0;
+      const c = s.weak ? '#c98f4e' : '#c9d2da'; const wobble = s.weak && P.planks[s.need] < L.hold ? 0.04 * Math.sin(t * 60) : 0;
       g.globalAlpha = on ? 1 : 0.3; round(s.x + wobble, s.y - 0.22, s.w, 0.22, 0.06);
       if (on) { g.fillStyle = c; g.fill(); } else { g.setLineDash([u * 0.2, u * 0.15]); g.strokeStyle = c; g.lineWidth = u * 0.05; g.stroke(); g.setLineDash([]); }
       g.globalAlpha = 1;

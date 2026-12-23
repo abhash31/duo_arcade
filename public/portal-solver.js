@@ -77,7 +77,7 @@ function hunt(from, count) {
   const good = [];
   for (let seed = from; seed < from + count; seed++) {
     const L = E.build(seed, 9, 'wild'); if (L.panels.length < 4) continue;
-    const r = solve(L, { max: 4000 }); if (r.ok && !r.stuck && !r.solo && r.shots >= 3) good.push([seed, r.shots]);
+    const r = solve(L, { max: 4000 }); if (r.ok && !r.stuck && !r.solo && r.shots >= 3) good.push([seed, r.shots, r.states]);
   }
   return good;
 }

@@ -72,10 +72,10 @@
     make(b) { [2, 4.4, 6.8].forEach((x) => b.wire(x)); },
   };
   const TEAM = ['keys', 'hold', 'relay']; // rooms nobody can cross alone
-  const roomsFor = (level) => Math.min(7, 2 + Math.ceil(level / 2));
+  const roomsFor = (level) => Math.min(8, 2 + Math.ceil(level / 2));
 
   function build(seed, level = 1, forced = null) {
-    const r = T.random(seed);
+    const r = T.random(seed); const hard = T.heat(level);
     const L = { seed, level, hue: r.int(12) * 30, solids: [], slabs: [], gates: [], lifts: [], springs: [], winds: [], belts: [], spikes: [], buttons: [], plates: [], keys: [], doors: [], lasers: [], cameras: [], guards: [], floors: [], rooms: [], starts: [] };
     const names = Object.keys(ROOMS); let list = forced;
     if (!list) {
@@ -99,10 +99,10 @@
       f = Math.max(5, Math.min(8, f + r.int(3) - 1)); const y = f;
       ground(x0, room.w, y);
       const b = {
-        camera: (a, c, covers, phase) => L.cameras.push({ x0: x0 + a, x1: x0 + c, y, covers: covers.map((q) => x0 + q), phase, speed: Math.min(2.8, 1.7 + level * 0.1) }),
-        guard: (a, c, covers, phase) => L.guards.push({ x0: x0 + a, x1: x0 + c, y, covers: covers.map((q) => x0 + q), phase, speed: Math.min(2.2, 1.4 + level * 0.07) }),
-        laser: (a, plate, phase) => L.lasers.push({ x: x0 + a, y, h: 6, id: plate && id(plate), phase, period: Math.max(2.6, 3.4 - level * 0.07) }),
-        wire: (a) => L.lasers.push({ x: x0 + a, y, h: 0.45, id: null, wire: true, phase: 0, period: 1 }),
+        camera: (a, c, covers, phase) => L.cameras.push({ x0: x0 + a, x1: x0 + c, y, covers: covers.map((q) => x0 + q), phase, speed: 1.8 + 1.3 * hard }),
+        guard: (a, c, covers, phase) => L.guards.push({ x0: x0 + a, x1: x0 + c, y, covers: covers.map((q) => x0 + q), phase, speed: 1.5 + 0.9 * hard }),
+        laser: (a, plate, phase) => L.lasers.push({ x: x0 + a, y, h: 6, id: plate && id(plate), phase, period: 3.3 - 0.9 * hard }),
+        wire: (a) => L.lasers.push({ x: x0 + a, y, h: 0.45 + 0.3 * hard, id: null, wire: true, phase: 0, period: 1 }),
         belt: (a, w, dir) => L.belts.push({ x: x0 + a, y, w, dir }),
         plate: (a, g) => L.plates.push({ x: x0 + a, y, w: 1, id: id(g), who: null }),
         key: (a, up, who) => L.keys.push({ x: x0 + a, y: y + up, floor: y, who, door: id('d') }), // the middle of the key

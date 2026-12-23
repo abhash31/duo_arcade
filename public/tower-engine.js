@@ -35,6 +35,7 @@
       b.gate(c, f, 0.6, 5, 'g');
       if (r.chance(0.5)) b.plate(3.7, f, 'g', who);
       else { const x = r.chance(0.5) ? 3.2 : 4.4; b.slab(x, f + 1.6, 1.3, {}); b.slab(7.6 - x, f + 3, 1.3, {}); b.plate(7.75 - x, f + 3, 'g', who); } // the plate is up on a ledge
+      if (c > 6.5 && b.hard > 0.2 && r.chance(b.hard)) b.spikes(c - 2, f, 0.5 + 0.4 * b.hard); // mind your feet on the way
       b.plate(c + 1.4, f, 'g', null); // far plates work for anyone, so whoever is ahead can always help
       b.star(c + 1.9, f + 2.4, r);
       b.tip('Stand on the plate to hold the gate open for your partner.');
@@ -56,8 +57,8 @@
       const first = r.int(2);
       for (const p of [0, 1]) {
         const o = p === first ? 0 : 0.7;
-        b.slab(4.9 + o, f + 1 + r.int(2) * 0.6, 1.3, { who: p });
-        b.slab(7.3 + o, f + 1 + r.int(3) * 0.5, 1.3, { who: p });
+        b.slim(4.9 + o, f + 1 + r.int(2) * 0.6, 1.3, { who: p });
+        b.slim(7.3 + o, f + 1 + r.int(3) * 0.5, 1.3, { who: p });
       }
       b.star(7 + r.next() * 0.6, f + 3, r);
       b.tip('You can only stand on platforms of your own colour.');
@@ -77,7 +78,7 @@
       const who = r.chance(0.5) ? r.int(2) : null;
       b.spikes(4.5, f, 5);
       if (r.chance(0.5)) b.slab(4.5, f + 0.9, 5, { need: 'b' }); // one long bridge, or stepping stones
-      else for (let i = 0; i < 3; i++) b.slab(4.7 + i * 1.7, f + 0.8 + r.int(4) * 0.35, 1.2, { need: 'b' });
+      else for (let i = 0; i < 3; i++) b.slim(4.7 + i * 1.7, f + 0.8 + r.int(4) * 0.35, 1.2, { need: 'b' });
       b.plate(3.1, f, 'b', who);
       b.plate(9.8, f, 'b', null);
       b.slab(4.6, f + 3.6, 3.8, {}); // high ledge: a way back that is out of reach from the near side
@@ -103,7 +104,7 @@
         for (const p of [0, 1]) {
           const real = r.int(2);
           for (const k of [0, 1]) {
-            b.slab(4.4 + i * 1.7, f + (k ? 2 : 0.8), 1.6, { who: p, trust: true, fake: k !== real });
+            b.slim(4.4 + i * 1.7, f + (k ? 2 : 0.8), 1.6, { who: p, trust: true, fake: k !== real });
           }
         }
       }
@@ -129,6 +130,9 @@
       b.tip('One climbs up to the plate, the other slips under the wall.');
     },
   };
+  /* How hard a level is: 0 on level 1, then a little more every level, up to 1 on level 15. Every platformer uses this for
+     its ledges, gaps and speeds; levels also keep getting longer. */
+  const heat = (level) => Math.max(0, Math.min(1, (level - 1) / 14));
   const EASY = ['gate', 'boost', 'hop', 'lift', 'bridge', 'perch', 'swap'];
   const ALL = [...EASY, 'split', 'trust'];
 
@@ -212,11 +216,11 @@
     springs: 'Walk onto the bounce pad and steer while you fly!', winds: 'Step into the air jet, ride it up, then lean out onto a ledge.', belts: 'The ledges are conveyor belts. Keep walking or you slide off!',
   };
   const STYLES = ['ledges', 'blocks', 'shelves', 'pillars', 'colours', 'springs', 'winds', 'belts'];
-  const flat = (r, who) => ({ y: 0, w: r.range(1.3, 2.7), who });
+  const flat = (r, who, hard) => ({ y: 0, w: r.range(1.3 - 0.35 * hard, 2.7 - 1.2 * hard), who });
   const clash = (e, o) => Math.abs(e.y - o.y) < 0.6 && overlap(e.x - 0.15, e.x + e.w + 0.15, o.x, o.x + o.w);
-  function route(r, q, style, who, other = []) { // ledges from the floor to the hole, not yet tested
+  function route(r, q, style, who, other = [], hard = 0) { // ledges from the floor to the hole, not yet tested
     const end = { x: q.to < 0 ? 1 : W - 1 - 1.7, y: q.y + q.h - 2, w: 1.7, who: null };
-    const out = []; const total = q.h - 2; const n = Math.max(1, Math.ceil(total / r.range(1.6, 1.95))); const rise = total / n;
+    const out = []; const total = q.h - 2; const n = Math.max(1, Math.ceil(total / r.range(1.6 + 0.2 * hard, 1.95 + 0.15 * hard))); const rise = total / n;
     let c = end.x + 0.85; let side = q.to;
     if (style === 'pillars') { // a staircase of columns, from the hole you came in by to the one on the other side
       const cuts = [0]; for (let k = 1; k < n; k++) cuts.push(cuts[k - 1] + r.range(0.8, 1.2));
@@ -225,11 +229,11 @@
       out.push(end); return out;
     }
     for (let k = n - 1; k >= 1; k--) { // from the top down
-      const e = flat(r, who); e.y = q.y + rise * k;
-      if (style === 'shelves') { e.w = r.range(5.5, 7.6); e.x = side < 0 ? 1 : W - 1 - e.w; side = -side; } else {
+      const e = flat(r, who, hard); e.y = q.y + rise * k;
+      if (style === 'shelves') { e.w = r.range(5.5, 7.6 - hard); e.x = side < 0 ? 1 : W - 1 - e.w; side = -side; } else {
         const away = q.floor ? q.floor.x + q.floor.w / 2 - c : 0; // starting from a small ledge: don't wander off too far
         const go = Math.abs(away) > k * 2 ? Math.sign(away) : c < 3.5 ? 1 : c > W - 3.5 ? -1 : r.chance(0.5) ? 1 : -1;
-        if (style === 'colours') e.w = r.range(1.2, 1.8);
+        if (style === 'colours') e.w = r.range(1.2 - 0.25 * hard, 1.8 - 0.5 * hard);
         const c0 = c;
         for (let j = 0; j < 12; j++) { // the two colours keep clear of each other
           c = Math.max(1 + e.w / 2, Math.min(W - 1 - e.w / 2, c0 + (j % 3 === 2 ? -go : go) * r.range(style === 'colours' ? 0.4 : 1.6, 3.6))); e.x = c - e.w / 2;
@@ -241,14 +245,14 @@
     out.push(end);
     return out;
   }
-  function climb(r, L, q, { styles = STYLES, make = null } = {}) {
+  function climb(r, L, q, { styles = STYLES, make = null, hard = 0 } = {}) {
     const floor = q.floor || { x: q.first ? 1 : q.from < 0 ? 3 : 1, y: q.y, w: q.first ? W - 2 : W - 4 };
     const roof = q.open ? null : { x: q.to < 0 ? 3 : 1, y: q.y + q.h, w: W - 4 };
     for (let tries = 0; tries < 60; tries++) {
       const style = tries > 45 ? 'ledges' : r.pick(q.from === q.to || q.floor ? styles.filter((x) => x !== 'pillars') : styles); const mark = [L.solids.length, L.slabs.length, L.lifts.length]; for (const k of ['springs', 'winds', 'belts']) L[k] = L[k] || [];
       const more = [L.springs.length, L.winds.length, L.belts.length];
       const undo = () => { [L.springs.length, L.winds.length, L.belts.length] = more; L.solids.length = mark[0]; L.slabs.length = mark[1]; L.lifts.length = mark[2]; };
-      const lists = [route(r, q, style, style === 'colours' ? 0 : null)]; if (style === 'colours') lists.push(route(r, q, style, 1, lists[0].slice(0, -1)));
+      const lists = [route(r, q, style, style === 'colours' ? 0 : null, [], hard)]; if (style === 'colours') lists.push(route(r, q, style, 1, lists[0].slice(0, -1), hard));
       if (style === 'colours') {
         lists[1].pop(); lists[1].push(lists[0][lists[0].length - 1]);
         // Pink and blue ledges never overlap, so it's always clear whose is whose
@@ -262,7 +266,7 @@
       if (style === 'springs') { // a pad on the floor or on a ledge throws you two steps up
         if (list0.length < 3) continue;
         const k = q.floor && q.floor.w < 2.6 ? r.int(list0.length - 2) : r.int(list0.length - 1) - 1; const e = k < 0 ? base : list0[k]; const goal = list0[k + 2];
-        if (k >= 0) { const c = e.x + e.w / 2; e.w = Math.max(e.w, 2.6); e.x = Math.max(1, Math.min(W - 1 - e.w, c - e.w / 2)); }
+        if (k >= 0) { const c = e.x + e.w / 2; e.w = Math.max(e.w, 2.6 - 0.4 * hard); e.x = Math.max(1, Math.min(W - 1 - e.w, c - e.w / 2)); }
         const pad = { x: Math.max(e.x + 0.1, Math.min(e.x + e.w - 1, goal.x + goal.w / 2 - 0.45 + r.range(-2, 2))), y: e.y, w: 0.9, power: bounce(goal.y - e.y + r.range(0.7, 1.1)) };
         L.springs.push(pad); e.spring = pad; list0.splice(k + 1, 1);
       }
@@ -272,12 +276,12 @@
         if (x < base.x + 0.2 || x + 1.6 > base.x + base.w - 0.2) continue;
         base.wind = { x, y: q.y, w: 1.6, h: goal.y - q.y + 0.7 }; L.winds.push(base.wind); list0.splice(0, k);
       }
-      if (style === 'belts') list0.slice(0, -1).forEach((e) => { e.w = Math.min(3.4, e.w + 0.7); e.x = Math.min(e.x, W - 1 - e.w); L.belts.push({ x: e.x, y: e.y, w: e.w, dir: r.chance(0.5) ? 1 : -1 }); });
+      if (style === 'belts') list0.slice(0, -1).forEach((e) => { e.w = Math.min(3.4, e.w + 0.7 - 0.2 * hard); e.x = Math.min(e.x, W - 1 - e.w); L.belts.push({ x: e.x, y: e.y, w: e.w, dir: r.chance(0.5) ? 1 : -1 }); });
       const drawn = new Set();
       for (const list of lists) list.forEach((e, i) => {
         if (drawn.has(e)) return; drawn.add(e); const top = i === list.length - 1;
         if (!top && (style === 'blocks' || style === 'shelves')) { const h = style === 'blocks' ? Math.min(r.range(0.4, 1), e.y - q.y - 0.95) : 0.4; L.solids.push({ x: e.x, y: e.y - h, w: e.w, h }); } else if (!top && style === 'pillars') L.solids.push({ x: e.x, y: q.y, w: e.w, h: e.y - q.y });
-        else if (e.glide) L.lifts.push({ x: e.x, w: e.w, y0: e.y, y1: e.glide, id: `glide${L.lifts.length}`, period: r.range(3.6, 5), phase: r.next() });
+        else if (e.glide) L.lifts.push({ x: e.x, w: e.w, y0: e.y, y1: e.glide, id: `glide${L.lifts.length}`, period: r.range(3.6, 5) * (1 - 0.25 * hard), phase: r.next() });
         else { const s = { x: e.x, y: e.y, w: e.w, who: e.who, need: null }; if (make && !top) make(s, style); L.slabs.push(s); }
       });
       const extra = r.int(3); // a few more ledges that lead nowhere in particular
@@ -308,9 +312,9 @@
 
   const tone = (rgb, deg) => shift(`#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`, deg);
 
-  const roomsFor = (stage) => (stage <= 1 ? 2 : stage <= 5 ? 3 : 4);
+  const roomsFor = (stage) => (stage <= 1 ? 2 : Math.min(6, 3 + Math.floor(stage / 4)));
   function build(seed, stage = 1, forced = null) {
-    const r = random(seed); const n = forced ? forced.length : roomsFor(stage);
+    const r = random(seed); const n = forced ? forced.length : roomsFor(stage); const hard = heat(stage);
     const list = plan(r, n);
     const L = {
       seed, stage, W, H: list.H, hue: r.int(12) * 30, floors: [], solids: [], slabs: [], gates: [], lifts: [],
@@ -324,7 +328,7 @@
     list.forEach((q, i) => {
       const f = q.y; const flip = q.from > 0; const mx = (x, w) => (flip ? W - x - w : x);
       L.floors.push(f); L.entries.push({ x: mx(3.2, SIZE), y: f });
-      if (q.kind === 'climb') { let way = null; while (!way) way = climb(r, L, q);
+      if (q.kind === 'climb') { let way = null; while (!way) way = climb(r, L, q, { hard });
         q.style = way.style; L.pieces.push(`~${q.style}`); L.tips.push(CLIMBS[q.style]); return; }
       const id = (s) => `${s}${i}`; let back = false;
       const step = (x, y, w) => L.slabs.push({ x: mx(x, w), y, w, who: null, need: null });
@@ -332,6 +336,8 @@
         solid: (x, y, w, h) => L.solids.push({ x: mx(x, w), y, w, h }),
         gate: (x, y, w, h, g) => L.gates.push({ x: mx(x, w), y, w, h, id: id(g), dir: flip ? -1 : 1 }),
         backStep: () => { back = true; },
+        hard,
+        slim: (x, y, w, o) => { const cut = w * 0.28 * hard; b.slab(x + cut / 2, y, w - cut, o); }, // narrower on later stages
         slab: (x, y, w, o) => L.slabs.push({ x: mx(x, w), y, w, who: o.who ?? null, need: o.need ? id(o.need) : null, trust: !!o.trust, fake: !!o.fake }),
         lift: (x, y, w, h, g) => L.lifts.push({ x: mx(x, w), w, y0: y, y1: y + h, id: id(g) }),
         plate: (x, y, g, who) => L.plates.push({ x: mx(x, 1), y, w: 1, id: id(g), who }),
@@ -456,7 +462,7 @@
   }
 
   return {
-    W, H, SIZE, GRAV, PINK, BLUE, PIECES: Object.keys(PIECES), EASY, build, step, moveLifts, newPlayer,
+    W, H, SIZE, heat, GRAV, PINK, BLUE, PIECES: Object.keys(PIECES), EASY, build, step, moveLifts, newPlayer,
     under, pressing, plan, climb, shell, stairs, hop, shift, tone, random, glide, bounce, CLIMBS, CLIMB_STYLES: STYLES, touchingButton, inDoor, touchingStar, overlap, rng,
   };
 });

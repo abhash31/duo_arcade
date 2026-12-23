@@ -147,7 +147,7 @@ if (require.main === module) { // node test/tower-solver.js [count] [first]
   const n = Number(process.argv[2]) || 40; const from = Number(process.argv[3]) || 0; const t0 = Date.now();
   let bad = 0; const seen = {};
   for (let i = from; i < from + n; i++) {
-    const L = E.build(1000 + i * 7919, 1 + (i % 7));
+    const L = E.build(1000 + i * 7919, 1 + ((i * 7) % 20));
     const r = solve(L);
     L.pieces.forEach((p) => { seen[p] = (seen[p] || 0) + 1; });
     if (!r.solvable || r.stuck.length || r.solo || r.stars < 2) {

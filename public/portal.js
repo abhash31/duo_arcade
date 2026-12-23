@@ -193,7 +193,7 @@
       }
       if (P.seed !== v.seed) startRoom(v);
       if (P.mine !== null && (v.portals[ctx.you] === P.mine || v.portals[ctx.opp] === P.mine)) P.mine = null; // the server knows now
-      search(v.search && !v.over && !document.hidden);
+      search(v.search && !v.over && !document.hidden && v.level);
       const top = best(v);
       el.querySelector('.tw-stage').textContent = `Room ${v.level}`;
       el.querySelector('.tw-hearts').textContent = '❤️'.repeat(Math.max(0, v.hearts)) + '🖤'.repeat(v.maxHearts - Math.max(0, v.hearts));

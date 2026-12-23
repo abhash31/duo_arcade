@@ -36,6 +36,7 @@ module.exports = {
     'High walls: jump from your partner’s head, then hit the red switch.',
     'Green pads bounce you over high walls. Conveyor belts push you along, or back, even in the dark!',
     `You share ${HEARTS} hearts. Falling on the spikes or being grabbed by a shade costs one, and you both start the cave again. Finishing a cave gives one back.`,
+    'Every level is a little harder than the last: the lantern slowly gets dimmer and the crystals get smaller.',
     'Every cave is randomly generated, and they get longer. If you both tap 🔀, you get a different one.',
   ],
 

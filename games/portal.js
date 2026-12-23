@@ -32,6 +32,7 @@ module.exports = {
     'Green pads bounce you high, and air jets carry you up (lean out onto a ledge).',
     'You can’t stand on each other here, so think in portals!',
     `You share ${HEARTS} hearts. Spikes cost one and send you back to the start of the room. The portals stay where they are. Finishing a room gives one heart back.`,
+    'Every level is a little harder than the last: the later rooms take more planning.',
     'Rooms are random. From room 3 there are wild ones too. Your phones think up brand-new ones while you play, and check that they can be finished. If you both tap 🔀, you get a different room.',
   ],
 

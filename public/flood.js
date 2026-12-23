@@ -4,7 +4,7 @@
   const M = window.TowerEngine; const E = window.FloodEngine; const C = window.BoxControls;
   const { W, SIZE, VIEW_H } = E;
   const TICK = 1 / 60; const BREATH = 1.5; // seconds you can stay under
-  const PLANK_HOLD = 0.7; const PLANK_BACK = 2.2; // rotten planks: when they drop, and when they're back
+  const PLANK_BACK = 2.2; // rotten planks: when they drop, and when they're back
   const COLOR = ['#ff7eb6', '#4da3ff'];
   const esc = (s) => window.esc(s);
   const P = { v: null, ctx: null, L: null, run: null };
@@ -43,7 +43,7 @@
     for (const id of L.weak) { // planks give way a moment after you land, then come back
       const s = P.planks[id];
       if (s !== undefined) { P.planks[id] = s + TICK; if (s > PLANK_BACK) delete P.planks[id]; }
-      if (!(P.planks[id] > PLANK_HOLD)) active.add(id);
+      if (!(P.planks[id] > L.hold)) active.add(id);
     }
     P.active = active;
     P.lifts = M.glide(L, clock());
@@ -111,7 +111,7 @@
         for (let k = 0; k < 6; k++) box(x - 0.4, b.rope.y + 0.4 + k * 0.5, 0.8, 0.1, '#e3c08a');
         g.globalAlpha = 1; continue;
       }
-      round(s.x + (s.weak && P.planks[s.need] < PLANK_HOLD ? 0.04 * Math.sin(t * 60) : 0), s.y - 0.24, s.w, 0.24, 0.08);
+      round(s.x + (s.weak && P.planks[s.need] < L.hold ? 0.04 * Math.sin(t * 60) : 0), s.y - 0.24, s.w, 0.24, 0.08);
       if (on) { g.fillStyle = c; g.fill(); } else { g.globalAlpha = 0.4; g.setLineDash([u * 0.2, u * 0.15]); g.strokeStyle = c; g.lineWidth = u * 0.05; g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
     }
     window.drawObstacles(g, L, { X, Y, u });

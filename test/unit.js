@@ -573,7 +573,7 @@ console.log('✓ every game has rules');
   for (let i = 0; i < 200; i++) { // every level: a fair pace, nothing to hold or switch off
     const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + (i % 30)); L.pieces.forEach((p) => kinds.add(p));
     assert(L.plates.length === 0 && L.gates.length === 0, 'no plates, no valves, no hatches'); assert(L.pieces.includes('boost'), 'you need each other');
-    const top = L.floors[L.floors.length - 1]; assert(E.waterAt(L, L.par * 1.25) < top, 'a good pair always makes it'); assert(E.waterAt(L, L.par * 2.3 + 5) > top - 1, 'but nobody can take it easy');
+    const top = L.floors[L.floors.length - 1]; assert(E.waterAt(L, L.par * 1.2) < top, 'a good pair always makes it'); assert(E.waterAt(L, L.par * 2.3 + 5) > top - 1, 'but nobody can take it easy');
   }
   for (const k of [...E.STYLES, 'boost']) assert(kinds.has(k), `${k} turns up`);
   // Water
@@ -746,6 +746,22 @@ console.log('✓ every game has rules');
   ok(go(0, { type: 'skip' })); const now = s.seed; assert.strictEqual(now, s.seed); ok(go(1, { type: 'skip' })); assert.notStrictEqual(s.seed, now); assert.strictEqual(s.level, 2);
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'die' })); assert(s.over && s.winner === 'draw');
   console.log('✓ portal pals (random and wild rooms finishable, portals keep speed, aiming, hearts)');
+}
+
+// ---------- Difficulty: every platformer gets harder, little by little
+{
+  const E = Object.fromEntries(['tower', 'flood', 'prison', 'worlds', 'lights', 'heist', 'tied', 'portal'].map((n) => [n, require(`../public/${n}-engine`)]));
+  const levels = [1, 4, 8, 12, 15]; const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  const curve = (name, get) => levels.map((l) => mean([...Array(60).keys()].flatMap((i) => get(E[name].build(i * 97 + 5, l)))));
+  const rises = (tag, list, flat = 0) => { for (let i = 1; i < list.length - flat; i++) assert(list[i] > list[i - 1], `${tag} gets harder every time: ${list.map((v) => v.toFixed(2))}`); };
+  const h = E.tower.heat; assert(h(1) === 0 && h(15) === 1 && h(40) === 1); for (let l = 1; l < 15; l++) assert(h(l + 1) - h(l) < 0.08, 'no sudden jumps');
+  rises('tower height', curve('tower', (L) => [L.H]), 1); rises('tower ledges', curve('tower', (L) => L.slabs.filter((s) => s.who !== null && !s.trust).map((s) => -s.w)));
+  rises('flood', curve('flood', (L) => [L.speed])); rises('flood planks', curve('flood', (L) => [-L.hold]));
+  rises('guards', curve('prison', (L) => L.guards.map((g) => g.speed))); rises('searchlights', curve('prison', (L) => L.lights.map((g) => g.speed)));
+  rises('codes', [1, 4, 12].map((l) => mean([...Array(200).keys()].flatMap((i) => E.worlds.build(i * 97 + 5, l, ['code']).codes.map((c) => c.len))))); rises('two worlds height', curve('worlds', (L) => [L.H]), 1);
+  rises('lantern', curve('lights', (L) => [-L.light])); rises('cameras', curve('heist', (L) => L.cameras.map((c) => c.speed))); rises('laser rhythm', curve('heist', (L) => L.lasers.filter((z) => !z.wire).map((z) => -z.period)));
+  rises('rope blades', curve('tied', (L) => [L.blades.length])); rises('rope levels', curve('tied', (L) => [L.end]), 1);
+  console.log('✓ difficulty (every platformer gets harder step by step)');
 }
 
 // ---------- Fresh levels: the next one is never much like the last few

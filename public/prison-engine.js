@@ -77,7 +77,7 @@
     // Electric floor under planks that give way.
     planks(b, f, r) {
       b.spikes(4.4, f, 5);
-      for (let i = 0; i < 3; i++) b.slab(4.7 + i * 1.6, f + 0.9 + r.int(3) * 0.4, 1.2, { weak: true });
+      for (let i = 0; i < 3; i++) b.slab(4.7 + i * 1.6, f + 0.9 + r.int(3) * 0.4, 1.2 - 0.25 * b.hard, { weak: true });
       b.card(9.7, f);
       b.tip('Electric floor! The planks give way soon after you land, so keep moving.');
     },
@@ -102,21 +102,21 @@
     // Low lasers in two colours: your own colour lets you through, hop over the other one.
     hurdles(b, f, r) {
       const first = r.int(2);
-      for (let i = 0; i < 3; i++) b.laser(4.4 + i * 2.1, f, 0.7 + r.int(3) * 0.2, (first + (r.chance(0.7) ? i : 0)) % 2);
+      for (let i = 0; i < 3; i++) b.laser(4.4 + i * 2.1, f, 0.7 + r.int(3) * 0.2 + 0.35 * b.hard, (first + (r.chance(0.7) ? i : 0)) % 2);
       b.card(9.6, f);
       b.tip('Low lasers! Your own colour lets you through. Jump over the others.');
     },
   };
   const SOLO = ['light', 'planks', 'hurdles']; // can be crossed alone, so never too many per level
   const EASY = ['cell', 'wall', 'guard', 'vent', 'hatch', ...SOLO];
-  const floorsFor = (level) => (level <= 2 ? 2 : level <= 5 ? 3 : 4);
+  const floorsFor = (level) => Math.min(5, 2 + Math.floor(level / 3));
 
   function build(seed, level = 1, forced = null) {
-    const r = T.random(seed);
+    const r = T.random(seed); const hard = T.heat(level);
     const n = forced ? forced.length : floorsFor(level);
     const list = T.plan(r, n); const H = list.H;
     const L = {
-      seed, level, W, H, hue: r.int(12) * 30, floors: [], solids: [], crates: [], slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [],
+      seed, level, hold: 0.7 - 0.2 * hard, W, H, hue: r.int(12) * 30, floors: [], solids: [], crates: [], slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [],
       guards: [], lights: [], lasers: [], syncs: [], cards: [], weak: [], spots: [], entries: [], tips: [], pieces: [], stars: [], door: null, starts: [],
     };
     const pool = [...(level <= 1 ? EASY : Object.keys(PIECES))];
@@ -136,12 +136,13 @@
       L.floors.push(f); L.entries.push({ x: mx(3.2, SIZE), y: f });
       if (q.kind === 'climb') { // a stairwell, sometimes with rotten planks
         const plank = (s, style) => { if (style === 'planks') { s.need = `weak${L.weak.length}`; s.weak = true; L.weak.push(s.need); } };
-        let way = null; while (!way) way = T.climb(r, L, q, { styles: ['ledges', 'blocks', 'shelves', 'pillars', 'planks', 'springs', 'winds', 'belts'], make: plank });
+        let way = null; while (!way) way = T.climb(r, L, q, { styles: ['ledges', 'blocks', 'shelves', 'pillars', 'planks', 'springs', 'winds', 'belts'], make: plank, hard });
         L.pieces.push(`~${way.style}`); L.tips.push(T.CLIMBS[way.style]); return;
       }
       const piece = chosen[k];
       const step = (x, y, w) => L.slabs.push({ x: mx(x, w), y, w, who: null, need: null });
       const b = {
+        hard,
         solid: (x, y, w, h) => L.solids.push({ x: mx(x, w), y, w, h }),
         crate: (x, y) => { const c = { x: mx(x, 0.6), y, w: 0.6, h: 1 }; L.solids.push(c); L.crates.push(c); },
         gate: (x, y, w, h, g) => L.gates.push({ x: mx(x, w), y, w, h, id: id(g), dir: flip ? -1 : 1 }),
@@ -155,8 +156,8 @@
         button: (x, y, g) => L.buttons.push({ x: mx(x, 0.8), y, w: 0.8, id: id(g) }),
         spikes: (x, y, w) => L.spikes.push({ x: mx(x, w), y, w }),
         spot: (x, y) => L.spots.push({ x: mx(x, SIZE), y }),
-        guard: (x0, x1, y, booth, g) => { const a = mx(x0, x1 - x0); L.guards.push({ x0: a, x1: a + x1 - x0, y, booth: mx(booth, 0), id: id(g), speed: Math.min(2.4, 1.5 + level * 0.1) }); },
-        light: (x0, x1, y, covers, phase) => { const a = mx(x0, x1 - x0); L.lights.push({ x0: a, x1: a + x1 - x0, y, covers: covers.map((c) => mx(c, 0)), phase, speed: Math.min(3, 1.8 + level * 0.12) }); },
+        guard: (x0, x1, y, booth, g) => { const a = mx(x0, x1 - x0); L.guards.push({ x0: a, x1: a + x1 - x0, y, booth: mx(booth, 0), id: id(g), speed: 1.6 + 1.1 * hard }); },
+        light: (x0, x1, y, covers, phase) => { const a = mx(x0, x1 - x0); L.lights.push({ x0: a, x1: a + x1 - x0, y, covers: covers.map((c) => mx(c, 0)), phase, speed: 1.9 + 1.4 * hard }); },
         laser: (x, y, h, who) => L.lasers.push({ x: mx(x, 0), y, h, who }),
         sync: (a, c, g) => L.syncs.push({ a: id(a), b: id(c), id: id(g) }),
         card: (x, y) => { cardSpots[k] = { x: mx(x, SIZE), y }; },

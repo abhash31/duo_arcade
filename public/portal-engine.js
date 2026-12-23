@@ -118,15 +118,15 @@
     },
   };
 
-  const WILD = root0.PORTAL_SEEDS || [];
+  const WILD = root0.PORTAL_SEEDS || []; const WINDOW = Math.min(45, WILD.length); // sorted from easy to hard; each level picks from a part of it
   /* wild = a wild room somebody's browser has just found and checked, used instead of a room of this seed */
   function build(seed, level = 1, forced = null, mirror = false, wild = 0) {
     if (wild) { const w = build(wild, level, 'wild'); w.seed = seed; return w; }
     const next = T.rng(seed); const r = { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p };
-    const pool = level <= 3 ? EASY : ALL;
+    const pool = level <= 3 ? EASY : level <= 9 ? ALL : ALL.filter((n) => !EASY.includes(n)); const hard = T.heat(level);
     // Which kind of room comes from the level and the seed, so a new seed never repeats the same few in a row for long.
-    const old = !forced && level > 2 && WILD.length > 0 && r.chance(level > 4 ? 0.5 : 0.3);
-    if (old) { const w = build(WILD[r.int(WILD.length)], level, 'wild', r.chance(0.5)); w.seed = seed; return w; }
+    const old = !forced && level > 2 && WILD.length > 0 && r.chance(0.3 + 0.5 * hard);
+    if (old) { const w = build(WILD[Math.floor((WILD.length - WINDOW) * hard) + r.int(WINDOW)], level, 'wild', r.chance(0.5)); w.seed = seed; return w; }
     const name = forced || pool[r.int(pool.length)];
     const flip = r.chance(0.5) !== mirror; const mx = (x, w) => (flip ? W - x - w : x);
     const L = { seed, level, name, hue: (seed % 12) * 30, tip: ROOMS[name].tip, solids: [], slabs: [], gates: [], lifts: [], springs: [], winds: [], belts: [], plates: [], spikes: [], panels: [], glass: [], door: null, starts: [], ceiling: H - 1 };
