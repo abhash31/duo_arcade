@@ -40,20 +40,39 @@
       tip: 'The laser is off only while someone stands on a plate. Hold it for each other.',
       make(b) { b.plate(1.5, 'h'); b.plate(3.9, 'h'); b.laser(3.2, 'h', 0); },
     },
+    relay: { // two held lasers in a row: whoever is ahead keeps the way open
+      w: 8.8, stops: [0.8, 2, 4.4, 6.8, 8], pads: [[1.5], [3.9], [6.3]],
+      tip: 'Two lasers, three plates. Leapfrog: one holds, the other goes.',
+      make(b) { b.plate(1.5, 'h'); b.plate(3.9, 'h'); b.plate(3.9, 'i'); b.plate(6.3, 'i'); b.laser(3.2, 'h', 0); b.laser(5.6, 'i', 0); },
+    },
+    patrol: { // a guard and a camera sharing one long room
+      w: 13.4, stops: [0.8, 3, 5, 6.8, 8.6, 10.6, 12.6],
+      tip: 'First the guard, then the camera. Hide in between!',
+      make(b, r) { b.guard(1.4, 6.4, [3, 5], r.next()); b.camera(7.2, 12, [8.6, 10.6], r.next()); },
+    },
+    alarm: { // one curtain, then a short camera
+      w: 9.6, stops: [0.8, 3.2, 5.2, 7, 8.8],
+      tip: 'Through the blinking curtain, then past the camera.',
+      make(b, r) { b.laser(2, null, r.next()); b.camera(4, 8, [5.2, 7], r.next()); },
+    },
+    double: { // two curtains close together
+      w: 6.8, stops: [0.8, 3.4, 6],
+      tip: 'Two curtains, each with its own rhythm. Wait for the right moment.',
+      make(b, r) { b.laser(2.1, null, r.next()); b.laser(4.7, null, r.next()); },
+    },
   };
-  const TEAM = ['keys', 'hold']; // rooms nobody can cross alone
+  const TEAM = ['keys', 'hold', 'relay']; // rooms nobody can cross alone
   const roomsFor = (level) => Math.min(7, 2 + Math.ceil(level / 2));
 
   function build(seed, level = 1, forced = null) {
-    const next = T.rng(seed);
-    const r = { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p };
-    const L = { seed, level, solids: [], slabs: [], gates: [], lifts: [], spikes: [], buttons: [], plates: [], keys: [], doors: [], lasers: [], cameras: [], guards: [], floors: [], rooms: [], starts: [] };
+    const r = T.random(seed);
+    const L = { seed, level, hue: r.int(12) * 30, solids: [], slabs: [], gates: [], lifts: [], spikes: [], buttons: [], plates: [], keys: [], doors: [], lasers: [], cameras: [], guards: [], floors: [], rooms: [], starts: [] };
     const names = Object.keys(ROOMS); let list = forced;
     if (!list) {
       const n = roomsFor(level); list = [];
-      while (list.length < n) { const c = names[r.int(names.length)]; if (c !== list[list.length - 1]) list.push(c); }
+      while (list.length < n) { const c = names[r.int(names.length)]; if (!list.slice(-2).includes(c)) list.push(c); }
       if (!list.some((c) => TEAM.includes(c))) { // swap one in, without making two of the same neighbours
-        const at = r.int(n); const c = TEAM[r.int(2)]; list[at] = c;
+        const at = r.int(n); const c = TEAM[r.int(TEAM.length)]; list[at] = c;
       }
     }
     let x = 5; let f = 6;
@@ -62,6 +81,10 @@
     L.starts = [{ x: 3.2, y: f }, { x: 1.9, y: f }];
     L.van = { x: 1.2, y: f, w: 3.2 };
     list.forEach((name, k) => {
+      const hall = [];
+      if (k) for (let j = r.int(4); j > 0; j--) { // a hallway with steps up and down, low enough to carry a painting over
+        const dw = r.range(2.4, 3.6); f = Math.max(4, Math.min(9, f + r.pick([-1, -0.6, 0.6, 1]))); ground(x, dw, f); hall.push(x + dw * 0.3, x + dw * 0.7); x += dw;
+      }
       const room = ROOMS[name]; const x0 = x; const id = (s) => `${s}${k}`;
       f = Math.max(5, Math.min(8, f + r.int(3) - 1)); const y = f;
       ground(x0, room.w, y);
@@ -74,7 +97,7 @@
         door: (a) => { L.doors.push({ x: x0 + a, y, w: 0.6, h: 7, id: id('d') }); for (const dir of [1, -1]) L.gates.push({ x: x0 + a, y, w: 0.6, h: 7, id: id('d'), dir }); }, // solid from both sides
       };
       room.make(b, r);
-      L.rooms.push({ name, x: x0, w: room.w, y, tip: room.tip, stops: room.stops.map((q) => x0 + q), pads: (room.pads || []).map((s) => s.map((q) => x0 + q)) });
+      L.rooms.push({ name, hall, x: x0, w: room.w, y, tip: room.tip, stops: room.stops.map((q) => x0 + q), pads: (room.pads || []).map((s) => s.map((q) => x0 + q)) });
       x += room.w;
     });
     ground(x, 5, f);

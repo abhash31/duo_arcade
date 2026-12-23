@@ -61,29 +61,58 @@
       b(a).tip('A wall for you, a pit for your partner. Build each other a way across.');
       b(o).tip('A pit for you, a wall for your partner. Build each other a way across.');
     },
+    // Two doors each, opened in turn: you, me, you, me.
+    relay(b, f, r) {
+      const a = r.int(2); const o = 1 - a;
+      b(a).gate(5, f, 'p'); b(o).button(3.4, f, 'p');
+      b(o).gate(5, f, 'q'); b(a).button(6.2, f, 'q');
+      b(a).gate(7.9, f, 'r'); b(o).button(6.2, f, 'r');
+      b(o).gate(7.9, f, 's'); b(a).button(9.2, f, 's');
+      b(a).tip('Doors and more doors! Every button you reach opens the next one for your partner.');
+      b(o).tip('Doors and more doors! Every button you reach opens the next one for your partner.');
+    },
+    // One of you builds the other a staircase to a button high above, and gets a door opened in return.
+    favour(b, f, r) {
+      const a = r.int(2); const o = 1 - a;
+      b(a).slab(3.4, f + 1.6, 1.3, { need: 'p' }); b(a).slab(5.4, f + 3.1, 1.6, {}); b(a).button(5.8, f + 3.1, 'q'); b(a).gate(8, f, 'z');
+      b(o).button(3.3 + r.next() * 1.5, f, 'p'); b(o).gate(7.2, f, 'q'); b(o).button(8.7, f, 'z');
+      b(a).tip('There’s a button high up, but no way to it. Your partner can build you a step.');
+      b(o).tip('Your button gives your partner a step up. Theirs opens your door.');
+    },
+    // Different ground in each world, and one button each for the last door of the other.
+    terrain(b, f, r) {
+      for (const w of [0, 1]) {
+        if (r.chance(0.5)) { b(w).solid(4.4, f, 1.2, 1 + r.next() * 0.8); b(w).solid(5.6, f, 1.2, 1.7 + r.next() * 0.45); /* low enough to come back over, to help your partner */ } else { b(w).spikes(4.4, f, 2.4); if (r.chance(0.5)) b(w).slab(4.9, f + 1.2, 1.4); }
+        b(w).button(7.1, f, `d${1 - w}`); b(w).gate(8.4, f, `d${w}`);
+        b(w).tip('Your worlds look nothing alike here. The button at the end opens your partner’s door.');
+      }
+    },
   };
-  const EASY = ['cross', 'code', 'split'];
-  const floorsFor = (level) => Math.min(6, 3 + Math.floor((level - 1) / 2));
+  const EASY = ['cross', 'code', 'split', 'favour', 'terrain'];
+  const floorsFor = (level) => Math.min(5, 2 + Math.floor(level / 2));
 
   function build(seed, level = 1, forced = null) {
-    const next = T.rng(seed);
-    const r = { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p };
-    const n = forced ? forced.length : floorsFor(level); const H = n * 6 + 1;
+    const r = T.random(seed);
+    const n = forced ? forced.length : floorsFor(level); const plan = T.plan(r, n, { tallest: 8 }); const { H } = plan;
     const names = level <= 1 ? EASY : Object.keys(PIECES); const list = forced ? [...forced] : [];
     while (list.length < n) { // no puzzle twice in a row, and never the same one more than twice
       const c = names[r.int(names.length)];
       if (c !== list[list.length - 1] && list.filter((x) => x === c).length < 2) list.push(c);
     }
-    const shell = () => [{ x: 0, y: 0, w: 1, h: H }, { x: W - 1, y: 0, w: 1, h: H }, { x: 1, y: 0, w: W - 2, h: 1 }, { x: 1, y: H - 1, w: W - 2, h: 1 }];
+    const shell = () => { const solids = []; T.shell(solids, plan); return solids; };
     const world = () => ({ solids: shell(), slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [], blocks: [], signs: [], stars: [], tips: [] });
-    const L = { seed, level, W, H, floors: [], worlds: [world(), world()], codes: [], entries: [], pieces: list, door: null, starts: [] };
-    let flip = r.chance(0.5);
-    list.forEach((name, k) => {
-      const f = k * 6 + 1; const last = k === n - 1; const id = (s) => `${s}${k}`; const fl = flip;
+    const L = { seed, level, W, H, hue: r.int(8) * 9 - 32, floors: [], worlds: [world(), world()], codes: [], entries: [], pieces: [], door: null, starts: [] };
+    plan.forEach((s, k) => {
+      const f = s.y; const { last } = s; const id = (x) => `${x}${k}`; const fl = s.from > 0; const name = list[s.k];
       const mx = (x, w) => (fl ? W - x - w : x);
       L.floors.push(f);
       const both = (fn) => L.worlds.forEach(fn);
-      if (k > 0) both((q) => q.solids.push({ x: mx(3, W - 4), y: f - 1, w: W - 4, h: 1 }));
+      L.entries.push({ x: mx(3.2, SIZE), y: f });
+      if (s.kind === 'climb') { // the same space, but a different way up in each world
+        const kinds = L.worlds.map((q) => { let way = null; while (!way) way = T.climb(r, q, s, { styles: ['ledges', 'blocks', 'shelves', 'pillars'] }); q.tips[k] = 'Two worlds, two different ways up. See you at the top!'; return way.style; });
+        L.pieces.push(`~${kinds}`); return;
+      }
+      L.pieces.push(name);
       const b = (w) => {
         const q = L.worlds[w];
         return {
@@ -107,11 +136,9 @@
         };
       };
       PIECES[name](b, f, r);
-      L.entries.push({ x: mx(3.2, SIZE), y: f });
       if (k === 0) L.starts = [{ x: mx(1.3, SIZE), y: f }, { x: mx(2.3, SIZE), y: f }];
       if (!last) {
-        both((q) => { q.slabs.push({ x: mx(9.6, 1.4), y: f + 2, w: 1.4, who: null, need: null }, { x: mx(11.3, 1.7), y: f + 4, w: 1.7, who: null, need: null }); });
-        flip = !flip;
+        both((q) => T.stairs(r, f, false, (x, y, w) => q.slabs.push({ x: mx(x, w), y, w, who: null, need: null }), (x, y, w, h) => q.solids.push({ x: mx(x, w), y, w, h })));
       } else L.door = { x: mx(10.9, 2), y: f, w: 2, h: 2.4 };
     });
     both2(L);

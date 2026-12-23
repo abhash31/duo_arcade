@@ -1,5 +1,5 @@
 /* Prison Break — random level generator and stealth rules. Movement comes from tower-engine.js.
-   A level is a stack of 3-5 cell-block floors climbed in a zig-zag, from the cell at the bottom to the
+   A level is a stack of cell blocks with random stairwells in between, climbed from the cell at the bottom to the
    getaway hatch at the top. Both keycards are needed to open the hatch. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./tower-engine.js'));
@@ -81,38 +81,65 @@
       b.card(9.7, f);
       b.tip('Electric floor! The planks give way soon after you land, so keep moving.');
     },
+    // The lock's switch sits on a vent only two together can reach.
+    vent(b, f, r) {
+      const x = 3.3 + r.next() * 2;
+      b.slab(x, f + 3, 1.8, {}); b.button(x + 0.5, f + 3, 's'); b.spot(x + 0.5, f);
+      b.gate(7.8, f, 0.6, 5, 's');
+      if (r.chance(0.5)) b.crate(6.4, f);
+      b.card(8.8, f);
+      b.tip('The switch is up in the vent. Lift your partner on your head!');
+    },
+    // A plate on a high shelf opens the hatch down below.
+    hatch(b, f, r) {
+      const c = 6.6 + r.next() * 0.8;
+      b.solid(c, f + 2.1, 0.6, 2.9); b.gate(c, f, 0.6, 2.1, 'g');
+      b.slab(3.2, f + 1.6, 1.2, {}); b.slab(4.7, f + 3, 1.4, {}); b.plate(4.9, f + 3, 'g', r.chance(0.5) ? r.int(2) : null);
+      b.plate(c + 1.3, f, 'g', null);
+      b.card(4.2, f);
+      b.tip('One climbs to the plate, the other slips through the hatch below.');
+    },
+    // Low lasers in two colours: your own colour lets you through, hop over the other one.
+    hurdles(b, f, r) {
+      const first = r.int(2);
+      for (let i = 0; i < 3; i++) b.laser(4.4 + i * 2.1, f, 0.7 + r.int(3) * 0.2, (first + (r.chance(0.7) ? i : 0)) % 2);
+      b.card(9.6, f);
+      b.tip('Low lasers! Your own colour lets you through. Jump over the others.');
+    },
   };
-  const SOLO = ['light', 'planks']; // can be crossed alone, so never too many per level
-  const EASY = ['cell', 'wall', 'guard', ...SOLO];
-  const floorsFor = (level) => (level <= 2 ? 3 : level <= 5 ? 4 : 5);
+  const SOLO = ['light', 'planks', 'hurdles']; // can be crossed alone, so never too many per level
+  const EASY = ['cell', 'wall', 'guard', 'vent', 'hatch', ...SOLO];
+  const floorsFor = (level) => (level <= 2 ? 2 : level <= 5 ? 3 : 4);
 
   function build(seed, level = 1, forced = null) {
-    const next = T.rng(seed);
-    const r = { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p };
+    const r = T.random(seed);
     const n = forced ? forced.length : floorsFor(level);
-    const H = n * 6 + 1;
+    const list = T.plan(r, n); const H = list.H;
     const L = {
-      seed, level, W, H, floors: [], solids: [], crates: [], slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [],
+      seed, level, W, H, hue: r.int(12) * 30, floors: [], solids: [], crates: [], slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [],
       guards: [], lights: [], lasers: [], syncs: [], cards: [], weak: [], spots: [], entries: [], tips: [], pieces: [], stars: [], door: null, starts: [],
     };
     const pool = [...(level <= 1 ? EASY : Object.keys(PIECES))];
     const chosen = forced ? [...forced] : [];
-    let solo = 0; const maxSolo = n >= 5 ? 2 : 1;
+    let solo = 0; const maxSolo = n >= 4 ? 2 : 1;
     while (chosen.length < n) {
       const c = pool.splice(r.int(pool.length), 1)[0];
       if (SOLO.includes(c) && ++solo > maxSolo) continue;
       chosen.push(c);
     }
-    let flip = r.chance(0.5);
-    const mx = (x, w) => (flip ? W - x - w : x);
-    L.solids.push({ x: 0, y: 0, w: 1, h: H }, { x: W - 1, y: 0, w: 1, h: H }, { x: 1, y: 0, w: W - 2, h: 1 }, { x: 1, y: H - 1, w: W - 2, h: 1 });
+    T.shell(L.solids, list);
     const cardSpots = [];
 
-    chosen.forEach((piece, k) => {
-      const f = k * 6 + 1; const last = k === n - 1;
-      const id = (s) => `${s}${k}`;
-      L.floors.push(f);
-      if (k > 0) L.solids.push({ x: mx(3, W - 4), y: f - 1, w: W - 4, h: 1 });
+    list.forEach((q, at) => {
+      const f = q.y; const { last } = q; const flip = q.from > 0; const k = q.k; const mx = (x, w) => (flip ? W - x - w : x); let back = false;
+      const id = (s) => `${s}${at}`;
+      L.floors.push(f); L.entries.push({ x: mx(3.2, SIZE), y: f });
+      if (q.kind === 'climb') { // a stairwell, sometimes with rotten planks
+        const plank = (s, style) => { if (style === 'planks') { s.need = `weak${L.weak.length}`; s.weak = true; L.weak.push(s.need); } };
+        let way = null; while (!way) way = T.climb(r, L, q, { styles: ['ledges', 'blocks', 'shelves', 'pillars', 'planks'], make: plank });
+        L.pieces.push(`~${way.style}`); L.tips.push(T.CLIMBS[way.style]); return;
+      }
+      const piece = chosen[k];
       const step = (x, y, w) => L.slabs.push({ x: mx(x, w), y, w, who: null, need: null });
       const b = {
         solid: (x, y, w, h) => L.solids.push({ x: mx(x, w), y, w, h }),
@@ -133,15 +160,14 @@
         laser: (x, y, h, who) => L.lasers.push({ x: mx(x, 0), y, h, who }),
         sync: (a, c, g) => L.syncs.push({ a: id(a), b: id(c), id: id(g) }),
         card: (x, y) => { cardSpots[k] = { x: mx(x, SIZE), y }; },
-        backStep: () => { if (last) step(9.6, f + 2, 1.1); },
+        backStep: () => { back = true; },
         tip: (t) => L.tips.push(t),
       };
       PIECES[piece](b, f, r);
       L.pieces.push(piece);
-      L.entries.push({ x: mx(3.2, SIZE), y: f });
-      if (k === 0) L.starts = [{ x: mx(1.2, SIZE), y: f }, { x: mx(2.1, SIZE), y: f }];
-      if (!last) { step(9.6, f + 2, 1.4); step(11.3, f + 4, 1.7); flip = !flip; }
-      else L.door = { x: mx(10.9, 2), y: f, w: 2, h: 2.4 };
+      if (at === 0) L.starts = [{ x: mx(1.2, SIZE), y: f }, { x: mx(2.1, SIZE), y: f }];
+      if (!last) T.stairs(r, f, back, step, b.solid);
+      else { if (back) step(9.6, f + 2, 1.1); L.door = { x: mx(10.9, 2), y: f, w: 2, h: 2.4 }; }
     });
     // One pink and one blue keycard, on two different floors.
     const a = r.int(n); const c = (a + 1 + r.int(n - 1)) % n;

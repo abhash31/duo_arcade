@@ -2,13 +2,12 @@
 // the server owns everything shared: the stage seed, hearts, stars, switches and who is in the doorway.
 const Engine = require('../public/tower-engine');
 const { clean } = require('./live');
+const fresh = require('./fresh');
 
 const HEARTS = 5;
-const newSeed = () => 1 + Math.floor(Math.random() * 2 ** 31);
 
 function startStage(s) {
-  s.seed = newSeed();
-  s.level = Engine.build(s.seed, s.stage); // same build as in the browser; used to check ids
+  s.level = fresh(s, (seed) => Engine.build(seed, s.stage)); // same build as in the browser; used to check ids
   s.latched = [];
   s.taken = [];
   s.door = [false, false];
@@ -23,7 +22,7 @@ module.exports = {
   rules: [
     'You’re on the same team! One of you is the pink box, the other is the blue box. Climb the tower and stand in the star door at the top together to finish the stage.',
     'Just three buttons: ◀ left, ▶ right and JUMP. On a keyboard use the arrow keys (or A, D and Space).',
-    'Every stage is randomly generated: three puzzle floors, stacked. The game only builds stages that need both of you.',
+    'Every stage is randomly generated: puzzle rooms with open climbs in between, taller as you go. The game only builds stages that need both of you.',
     'Plates work only while someone stands on them: they open gates, raise lifts and make bridges appear. A pink or blue plate only works for that colour.',
     'You can stand on your partner’s head to reach high ledges. Red switches stay pressed until someone dies.',
     'Gates only block the way up: you can always walk back through one to help your partner.',

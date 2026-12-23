@@ -1,7 +1,7 @@
 /* Tied Together — screen and partner syncing. Rope physics and the endless mountain: tied-engine.js,
    touch and keyboard controls: tower.js (BoxControls). */
 (() => {
-  const E = window.TiedEngine; const C = window.BoxControls;
+  const M = window.TowerEngine; const E = window.TiedEngine; const C = window.BoxControls;
   const { W, SIZE } = E;
   const VIEW_H = 19; const TICK = 1 / 60;
   const COLOR = ['#ff7eb6', '#4da3ff'];
@@ -74,7 +74,7 @@
   const HEIGHTS = [[30, 66, 62], [30, 52, 96], [62, 42, 108], [98, 44, 86], [20, 22, 46]]; const BAND = 28; // tiles per colour
   const skyAt = (y) => {
     const h = Math.max(0, y) / BAND; const i = Math.floor(h);
-    return `rgb(${mix(HEIGHTS[i % HEIGHTS.length], HEIGHTS[(i + 1) % HEIGHTS.length], h - i)})`;
+    return mix(HEIGHTS[i % HEIGHTS.length], HEIGHTS[(i + 1) % HEIGHTS.length], h - i);
   };
   function draw(canvas, now) {
     const g = canvas.getContext('2d'); const t = now / 1000;
@@ -90,13 +90,13 @@
     const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
 
     const sky = g.createLinearGradient(0, canvas.height, 0, 0);
-    for (let k = 0; k <= 4; k++) sky.addColorStop(k / 4, skyAt(P.cam + (k / 4) * VIEW_H));
+    for (let k = 0; k <= 4; k++) sky.addColorStop(k / 4, M.tone(skyAt(P.cam + (k / 4) * VIEW_H), 0));
     g.fillStyle = sky; g.fillRect(0, 0, canvas.width, canvas.height);
 
     // Rock walls and ground
-    const rock = '#4b4560';
+    const mood = (P.v.seed % 12) * 30 + P.camp * 50; const rock = M.shift('#4b4560', mood); const chip = M.shift('#6a6285', mood); // every camp brings a new colour of rock
     box(0, P.cam - 1, 1, VIEW_H + 2, rock); box(W - 1, P.cam - 1, 1, VIEW_H + 2, rock);
-    for (let y = Math.floor(P.cam); y <= P.cam + VIEW_H; y++) { box(0.75, y + 0.2, 0.25, 0.5, '#6a6285'); box(W - 1, y + 0.6, 0.25, 0.5, '#6a6285'); }
+    for (let y = Math.floor(P.cam); y <= P.cam + VIEW_H; y++) { box(0.75, y + 0.2, 0.25, 0.5, chip); box(W - 1, y + 0.6, 0.25, 0.5, chip); }
     if (P.cam < 1.5) { box(1, 0, W - 2, 1, '#5f7d4e'); box(1, 0.85, W - 2, 0.15, '#8fbf6b'); }
 
     const key = (x, y, c) => {
@@ -115,7 +115,7 @@
         }
         continue;
       }
-      round(s.x, s.y - 0.4, s.w, 0.4, 0.12); g.fillStyle = s.who === null ? '#8c84a8' : COLOR[s.who]; g.fill();
+      round(s.x, s.y - 0.4, s.w, 0.4, 0.12); g.fillStyle = s.who === null ? M.shift('#8c84a8', mood) : COLOR[s.who]; g.fill();
       box(s.x + 0.08, s.y - 0.1, s.w - 0.16, 0.1, s.who === null ? '#f3f6ff' : '#ffffff88'); // snow
       if (s.camp) {
         const done = s.y <= E.campY(P.map, P.camp) + 0.05; const cx = s.x + s.w / 2 + 2.4;

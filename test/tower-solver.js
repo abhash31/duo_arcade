@@ -53,7 +53,7 @@ function solve(L, opts = {}) {
     ...L.entries.map((s) => ({ ...s, kind: 'entry' })),
     ...L.spots.map((s) => ({ ...s, kind: 'boost' })),
     ...L.plates.map((p) => ({ x: p.x + 0.1, y: p.y, kind: 'plate', plate: p })),
-    ...L.buttons.map((b) => ({ x: b.x, y: b.y, kind: 'button', id: b.id, who: b.who })),
+    ...L.buttons.map((b) => ({ x: b.x, y: b.y, w: b.w, kind: 'button', id: b.id, who: b.who })),
     ...cards.map((c, i) => ({ x: c.x, y: c.y, kind: 'card', who: c.who, id: `card${i}` })),
     { x: L.door.x + 0.6, y: L.door.y, kind: 'door' },
   ];
@@ -78,6 +78,9 @@ function solve(L, opts = {}) {
           const idle = act.has(l.id) ? l.y0 : l.y1;
           if (Math.abs(at.y - idle) < 0.05 && at.x + 0.4 > l.x && at.x + 0.4 < l.x + l.w) res.out.push({ x: at.x, y: env.lifts[i] });
         });
+        for (const l of L.glides || []) if (at.x + 0.7 > l.x && at.x + 0.1 < l.x + l.w) { // a gliding platform takes you to its other end
+          if (Math.abs(at.y - l.y0) < 0.05) res.out.push({ x: at.x, y: l.y1 }); else if (Math.abs(at.y - l.y1) < 0.05) res.out.push({ x: at.x, y: l.y0 });
+        }
         graph.set(k, res);
       }
       const { out, stars } = graph.get(k);
@@ -88,7 +91,7 @@ function solve(L, opts = {}) {
     return memo.get(mk);
   }
   const arrived = (spots, g) => spots.some((s) => Math.abs(s.y - g.y) < 0.06 && (g.kind === 'door' ? E.inDoor({ ...s }, L)
-    : g.kind === 'plate' || g.kind === 'button' ? E.touchingButton({ ...s, ground: true }, { ...g, x: g.plate ? g.plate.x : g.x, w: g.plate ? 1 : 0.8 }) : Math.abs(s.x - g.x) < 0.35));
+    : g.kind === 'plate' || g.kind === 'button' ? E.touchingButton({ ...s, ground: true }, { ...g, x: g.plate ? g.plate.x : g.x, w: g.plate ? 1 : g.w || 0.8 }) : Math.abs(s.x - g.x) < 0.35));
 
   const door = goals.length - 1;
   const states = new Map(); const edges = [];
@@ -138,10 +141,10 @@ if (require.main === module) { // node test/tower-solver.js [count] [first]
   const n = Number(process.argv[2]) || 40; const from = Number(process.argv[3]) || 0; const t0 = Date.now();
   let bad = 0; const seen = {};
   for (let i = from; i < from + n; i++) {
-    const L = E.build(1000 + i * 7919, 1 + (i % 4));
+    const L = E.build(1000 + i * 7919, 1 + (i % 7));
     const r = solve(L);
     L.pieces.forEach((p) => { seen[p] = (seen[p] || 0) + 1; });
-    if (!r.solvable || r.stuck.length || r.solo || r.stars < 3) {
+    if (!r.solvable || r.stuck.length || r.solo || r.stars < 2) {
       bad++; console.log('✗', L.seed, L.pieces.join('+'), JSON.stringify({ ...r, stuck: r.stuck.slice(0, 3) }));
     }
   }

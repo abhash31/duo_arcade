@@ -4,6 +4,7 @@
   const M = window.TowerEngine; const E = window.FloodEngine; const C = window.BoxControls;
   const { W, SIZE, VIEW_H } = E;
   const TICK = 1 / 60; const BREATH = 1.5; // seconds you can stay under
+  const PLANK_HOLD = 0.7; const PLANK_BACK = 2.2; // rotten planks: when they drop, and when they're back
   const COLOR = ['#ff7eb6', '#4da3ff'];
   const esc = (s) => window.esc(s);
   const P = { v: null, ctx: null, L: null, run: null };
@@ -20,10 +21,10 @@
     P.me = M.newPlayer(P.L.starts[you]);
     P.mate = PartnerSync.make({ x: s.x, y: s.y }, P.mate);
     P.lifts = P.L.lifts.map((l) => l.y0);
-    P.water = E.START; P.air = BREATH; P.sent = new Set(); P.active = new Set(); P.floor = -1; P.atExit = false; P.gone = false; P.acc = 0; P.cam = 0;
+    P.planks = {}; P.water = E.START; P.air = BREATH; P.sent = new Set(); P.active = new Set(); P.floor = -1; P.atExit = false; P.gone = false; P.acc = 0; P.cam = 0;
     C.input.jump = false;
-    if (sameLevel && v.drowned !== null) banner('Glub glub… 🫧', `${v.drowned === you ? 'You' : P.ctx.oppName} ran out of air. The pumps reset!`);
-    else banner(`Level ${v.level}`, 'Get to the airlock before the water does!');
+    if (sameLevel && v.drowned !== null) banner('Glub glub… 🫧', `${v.drowned === you ? 'You' : P.ctx.oppName} ran out of air. Back to the bottom!`);
+    else banner(`Level ${v.level}`, 'The water is already rising. Go!');
   }
   function banner(big, small) {
     const b = document.querySelector('.tw-banner');
@@ -37,16 +38,15 @@
   function tick() {
     const { L, me, mate, ctx, v } = P;
 
-    const goal = E.waterAt(L, clock(), E.drainedBy(L, v.latched));
-    P.water = goal < P.water ? Math.max(goal, P.water - 5 * TICK) : goal; // pumped water sinks smoothly
-    const active = new Set(v.latched);
-    const at = { x: mate.tx, y: mate.ty, ground: mate.tground };
-    const mine = E.pressedBy(L, me, ctx.you); const theirs = E.pressedBy(L, at, ctx.opp);
-    for (const id of [...mine, ...theirs]) active.add(id);
-    // A pair (valves, or both ends of the buddy lift) needs one box on each at the same moment.
-    for (const y of L.syncs) if (E.pairHeld(y, mine, theirs) && !v.latched.includes(y.id)) once(y.id, { type: 'latch', id: y.id });
+    P.water = E.waterAt(L, clock());
+    const active = new Set([...v.latched, ...P.sent]); // rope ladders that are down
+    for (const id of L.weak) { // planks give way a moment after you land, then come back
+      const s = P.planks[id];
+      if (s !== undefined) { P.planks[id] = s + TICK; if (s > PLANK_BACK) delete P.planks[id]; }
+      if (!(P.planks[id] > PLANK_HOLD)) active.add(id);
+    }
     P.active = active;
-    P.lifts = M.moveLifts(L, P.lifts, active, TICK);
+    P.lifts = M.glide(L, clock());
     PartnerSync.advance(mate, L, me);
     if (P.gone) return;
 
@@ -66,6 +66,7 @@
       const f = L.floors.reduce((best, y, i) => (me.y >= y - 0.05 ? i : best), 0);
       if (f !== P.floor) { P.floor = f; const t = document.querySelector('.tw-tip'); if (t) t.textContent = `💡 ${L.tips[f]}`; }
       for (const b of L.buttons) if (!v.latched.includes(b.id) && M.touchingButton(me, b)) once(b.id, { type: 'latch', id: b.id });
+      for (const s of L.slabs) if (s.weak && P.planks[s.need] === undefined && Math.abs(me.y - s.y) < 0.02 && M.overlap(me.x, me.x + SIZE, s.x, s.x + s.w)) P.planks[s.need] = 0;
     }
     const out = M.inDoor(me, L);
     if (out !== P.atExit) { P.atExit = out; send({ type: 'exit', on: out }); }
@@ -89,7 +90,8 @@
     const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
 
     // Plain background that gets lighter towards the airlock
-    const shade = (y) => { const h = Math.max(0, Math.min(1, y / L.H)); return `rgb(${Math.round(14 + h * 34)},${Math.round(30 + h * 44)},${Math.round(40 + h * 48)})`; };
+    const tone = (rgb) => M.tone(rgb, L.hue); const wall = M.shift('#4c6a78', L.hue); const rim = M.shift('#86abb9', L.hue); const rivet = M.shift('#34505c', L.hue);
+    const shade = (y) => { const h = Math.max(0, Math.min(1, y / L.H)); return tone([14 + h * 34, 30 + h * 44, 40 + h * 48]); };
     const bg = g.createLinearGradient(0, canvas.height, 0, 0); bg.addColorStop(0, shade(P.cam)); bg.addColorStop(1, shade(P.cam + VIEW_H));
     g.fillStyle = bg; g.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -99,40 +101,23 @@
     text('EXIT', d.x + d.w / 2, d.y + 1.85, 0.42, '#5ee0a0');
     [0, 1].forEach((p) => { g.globalAlpha = v.exit[p] ? 1 : 0.25; box(d.x + 0.5 + p * 0.6, d.y + 0.9, 0.4, 0.4, COLOR[p]); g.globalAlpha = 1; });
 
-    for (const s of L.solids) { box(s.x, s.y, s.w, s.h, '#546a73'); box(s.x, s.y + s.h - 0.12, s.w, 0.12, '#8fa9b3'); }
-    for (let y = Math.floor(P.cam); y <= P.cam + VIEW_H; y++) { box(0.42, y + 0.45, 0.16, 0.16, '#3d5059'); box(W - 0.58, y + 0.45, 0.16, 0.16, '#3d5059'); } // rivets
+    for (const s of L.solids) { box(s.x, s.y, s.w, s.h, wall); box(s.x, s.y + s.h - 0.12, s.w, 0.12, rim); }
+    for (let y = Math.floor(P.cam); y <= P.cam + VIEW_H; y++) { box(0.42, y + 0.45, 0.16, 0.16, rivet); box(W - 0.58, y + 0.45, 0.16, 0.16, rivet); } // rivets
     for (const s of L.slabs) {
-      const on = !s.need || P.active.has(s.need); const c = colorOf(s.who);
-      round(s.x, s.y - 0.24, s.w, 0.24, 0.08);
+      const on = !s.need || P.active.has(s.need); const c = s.weak ? '#c98f4e' : colorOf(s.who);
+      if (s.rope) { // a rope ladder, rolled up on the shelf until somebody gets there
+        const b = L.buttons.find((q) => q.id === s.need); const x = s.x + s.w / 2; g.globalAlpha = on ? 1 : 0.25;
+        for (const dx of [-0.35, 0.35]) box(x + dx - 0.04, b.rope.y + 0.1, 0.08, 3, '#e3c08a');
+        for (let k = 0; k < 6; k++) box(x - 0.4, b.rope.y + 0.4 + k * 0.5, 0.8, 0.1, '#e3c08a');
+        g.globalAlpha = 1; continue;
+      }
+      round(s.x + (s.weak && P.planks[s.need] < PLANK_HOLD ? 0.04 * Math.sin(t * 60) : 0), s.y - 0.24, s.w, 0.24, 0.08);
       if (on) { g.fillStyle = c; g.fill(); } else { g.globalAlpha = 0.4; g.setLineDash([u * 0.2, u * 0.15]); g.strokeStyle = c; g.lineWidth = u * 0.05; g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
     }
     L.lifts.forEach((l, i) => {
-      g.strokeStyle = '#ffffff2a'; g.lineWidth = u * 0.06; g.beginPath(); g.moveTo(X(l.x + l.w / 2), Y(P.lifts[i])); g.lineTo(X(l.x + l.w / 2), Y(l.y1 + 1)); g.stroke();
+      g.strokeStyle = '#ffffff2a'; g.lineWidth = u * 0.06; g.beginPath(); g.moveTo(X(l.x + l.w / 2), Y(l.y0)); g.lineTo(X(l.x + l.w / 2), Y(l.y1)); g.stroke();
       round(l.x, P.lifts[i] - 0.2, l.w, 0.25, 0.08); g.fillStyle = '#ffb84d'; g.fill();
     });
-    for (const q of L.gates) {
-      g.globalAlpha = P.active.has(q.id) ? 0.15 : 1; box(q.x, q.y, q.w, q.h, '#c98a3a');
-      for (let i = 0; i < 5; i++) box(q.x + 0.1, q.y + 0.35 + i, q.w - 0.2, 0.3, '#7c5220');
-      g.globalAlpha = 1;
-    }
-    const wheel = (x, y, on) => { // valve
-      g.save(); g.translate(X(x), Y(y)); g.rotate(on ? t * 6 : 0); g.strokeStyle = on ? '#5ee0a0' : '#ff5c5c'; g.lineWidth = u * 0.09;
-      g.beginPath(); g.arc(0, 0, u * 0.32, 0, 7); g.stroke();
-      for (let i = 0; i < 3; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(-u * 0.32, 0); g.lineTo(u * 0.32, 0); g.stroke(); }
-      g.restore();
-    };
-    for (const p of L.plates) {
-      const down = P.active.has(p.id); const pair = L.syncs.find((y) => y.a === p.id || y.b === p.id); const li = pair ? L.lifts.findIndex((l) => l.id === pair.id) : -1;
-      const y = li >= 0 ? P.lifts[li] : p.y; // the buddy lift carries its plates
-      round(p.x + 0.04, y, p.w - 0.08, down ? 0.08 : 0.18, 0.06); g.fillStyle = colorOf(p.who); g.fill();
-      if (pair && pair.drain) wheel(p.x + p.w / 2, y + 1.15, down || v.latched.includes(pair.id));
-      else if (pair && !v.latched.includes(pair.id)) text(down ? '✓' : '+1', p.x + p.w / 2, y + 1.15, 0.36, down ? '#5ee0a0' : '#fff');
-    }
-    for (const b of L.buttons) {
-      const down = v.latched.includes(b.id);
-      box(b.x, b.y, b.w, 0.08, '#fff'); round(b.x + 0.12, b.y, b.w - 0.24, down ? 0.12 : 0.34, 0.1); g.fillStyle = down ? '#5ee0a0' : '#ff5c5c'; g.fill();
-    }
-
     const sailor = (p, who, look) => {
       round(p.x, p.y, SIZE, SIZE, 0.14); g.fillStyle = COLOR[who]; g.fill();
       g.strokeStyle = who === ctx.you ? '#fff' : '#ffffff55'; g.lineWidth = u * 0.06; g.stroke();

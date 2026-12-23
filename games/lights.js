@@ -2,6 +2,7 @@
 // the server owns the cave's seed, hearts, switches, who carries the lantern and who is at the exit.
 const Engine = require('../public/lights-engine');
 const { clean } = require('./live');
+const fresh = require('./fresh');
 
 const HEARTS = 5;
 
@@ -13,8 +14,7 @@ function restart(s) { // both back to the cave mouth
   s.passes = 0;
 }
 function newCave(s) {
-  s.seed = 1 + Math.floor(Math.random() * 2 ** 31);
-  s.map = Engine.build(s.seed, s.cave);
+  s.map = fresh(s, (seed) => Engine.build(seed, s.cave));
   s.skip = [false, false];
   s.slip = null;
   restart(s);

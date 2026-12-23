@@ -53,6 +53,8 @@ function rob(L, { alone = false, patience = 40 } = {}) {
   const both = alone ? [0] : [0, 1];
   const trip = (rooms, back) => {
     for (const room of rooms) {
+      const hall = back ? [] : room.hall; // the steps in front of this room
+      for (const x of hall) for (const i of alone ? [0] : [0, 1]) if (!go(i, x)) return `hallway before ${room.name}`;
       const stops = back ? [...room.stops].reverse() : room.stops; const pads = back ? [...room.pads].reverse() : room.pads;
       const lead = back ? [1, 0] : [0, 1]; // whoever is in front goes first
       const crew = alone ? [0] : lead;
@@ -65,11 +67,12 @@ function rob(L, { alone = false, patience = 40 } = {}) {
         }
         if (inside.length === 2) s.open.add(door.id);
         for (const i of crew) for (const x of room.stops.slice(3)) if (!go(i, x)) return `${room.name}: door`;
-      } else if (room.name === 'hold') {
-        const near = pads[0][0] + 0.5; const far = pads[1][0] + 0.5;
-        if (crew[1] === undefined) { for (const x of [near, far, stops[3]]) if (!go(crew[0], x)) return `${room.name}: alone`; continue; }
-        for (const [i, x] of [[crew[0], stops[0]], [crew[1], stops[0]], [crew[0], near], [crew[1], near], [crew[0], far], [crew[1], far], [crew[0], stops[3]], [crew[1], stops[3]]]) if (!go(i, x)) return `${room.name}: ${i} to ${(x - room.x).toFixed(1)}`;
+      } else if (room.name === 'hold' || room.name === 'relay') {
+        const end = stops[stops.length - 1]; const spots = pads.map((q) => q[0] + 0.5);
+        if (crew[1] === undefined) { for (const x of [...spots, end]) if (!go(crew[0], x)) return `${room.name}: alone`; continue; }
+        for (const [i, x] of [stops[0], ...spots, end].flatMap((q) => [[crew[0], q], [crew[1], q]])) if (!go(i, x)) return `${room.name}: ${i} to ${(x - room.x).toFixed(1)}`;
       } else for (const x of stops) for (const i of crew) if (!go(i, x)) return `${room.name}: stop ${(x - room.x).toFixed(1)}${back ? ' back' : ''}`;
+      if (back) for (const x of [...room.hall].reverse()) for (const i of [1, 0]) if (!go(i, x)) return `hallway before ${room.name}, back`;
     }
     return null;
   };

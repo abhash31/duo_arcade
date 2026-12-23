@@ -19,7 +19,7 @@ const key = (p) => `${Math.round(p.x * 4)},${Math.round(p.y * 20)}`;
 
 /* solo: one box without a rope, camp already open (must fail)
    locked: the keys never count (must fail: no way round a locked camp) */
-function climb(m, i, { solo = false, locked = false, limit = solo ? 4000 : 9000 } = {}) {
+function climb(m, i, { solo = false, locked = false, limit = solo ? 4000 : 40000 } = {}) {
   const KEYS = m.get(i).keys;
   const L = E.slice(m, i - 1, i); const top = m.get(i).top; const floor = m.get(i).y - 1;
   const seen = new Set(); const heap = []; let tried = 0; const memo = new Map();
@@ -60,7 +60,7 @@ module.exports = { climb };
 if (require.main === module) { // node test/tied-solver.js [count] [first]
   const n = Number(process.argv[2]) || 20; const from = Number(process.argv[3]) || 0; const t0 = Date.now(); let bad = 0; let tried = 0; const seen = {};
   for (let k = from; k < from + n; k++) {
-    const m = E.mountain(900 + k * 4663); const i = k % 16;
+    const m = E.mountain(900 + k * 4663); const i = k % 32;
     const r = climb(m, i); const alone = climb(m, i, { solo: true }).ok; const sneak = climb(m, i, { locked: true, limit: 250 }).ok; tried += r.tried;
     m.get(i).pieces.forEach((p) => { seen[p] = (seen[p] || 0) + 1; });
     if (!r.ok || alone || sneak) { bad++; console.log('✗', m.seed, i, m.get(i).pieces.join('+'), JSON.stringify({ ...r, alone, sneak })); }

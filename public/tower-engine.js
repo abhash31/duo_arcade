@@ -1,12 +1,11 @@
 /* Starlight Climb — physics + random stage generator. Shared by the browser and the tests.
-   Units are tiles, y points UP. A stage is 14 wide x 19 tall: three puzzle floors stacked in a zig-zag,
-   with the star door at the top. Everything is built from a seed, so both players get the same stage. */
+   Units are tiles, y points UP. A stage is 14 wide: puzzle rooms with random open climbs between them,
+   and the star door at the top. Everything is built from a seed, so both players get the same stage. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.TowerEngine = factory();
 })(typeof self !== 'undefined' ? self : this, () => {
   const W = 14; const H = 19; const SIZE = 0.8;
-  const FLOORS = [1, 7, 13]; // surface height of each puzzle floor
   // Tuning the puzzles rely on: one box alone clears a 2-tile ledge but not 3; from a partner's head it clears 3.
   // A flat jump crosses about 4 tiles, so 5 tiles of spikes can't be jumped.
   const GRAV = 40; const JUMP = 14; const SPEED = 5.2; const ACCEL = 60; const LIFT_SPEED = 2.6;
@@ -32,7 +31,8 @@
       const c = 6 + r.int(2);
       const who = r.chance(0.5) ? r.int(2) : null;
       b.gate(c, f, 0.6, 5, 'g');
-      b.plate(3.7, f, 'g', who);
+      if (r.chance(0.5)) b.plate(3.7, f, 'g', who);
+      else { const x = r.chance(0.5) ? 3.2 : 4.4; b.slab(x, f + 1.6, 1.3, {}); b.slab(7.6 - x, f + 3, 1.3, {}); b.plate(7.75 - x, f + 3, 'g', who); } // the plate is up on a ledge
       b.plate(c + 1.4, f, 'g', null); // far plates work for anyone, so whoever is ahead can always help
       b.star(c + 1.9, f + 2.4, r);
       b.tip('Stand on the plate to hold the gate open for your partner.');
@@ -74,7 +74,8 @@
     bridge(b, f, r) {
       const who = r.chance(0.5) ? r.int(2) : null;
       b.spikes(4.5, f, 5);
-      b.slab(4.5, f + 0.9, 5, { need: 'b' });
+      if (r.chance(0.5)) b.slab(4.5, f + 0.9, 5, { need: 'b' }); // one long bridge, or stepping stones
+      else for (let i = 0; i < 3; i++) b.slab(4.7 + i * 1.7, f + 0.8 + r.int(4) * 0.35, 1.2, { need: 'b' });
       b.plate(3.1, f, 'b', who);
       b.plate(9.8, f, 'b', null);
       b.slab(4.6, f + 3.6, 3.8, {}); // high ledge: a way back that is out of reach from the near side
@@ -107,37 +108,190 @@
       b.star(3.7, f + 2.4, r);
       b.tip('You see which platforms are safe for your partner. Tell each other!');
     },
+    // The switch is on a perch only two boxes together can reach.
+    perch(b, f, r) {
+      const x = 3.3 + r.next() * 2;
+      b.slab(x, f + 3, 1.8, {}); b.button(x + 0.5, f + 3, 's'); b.spot(x + 0.5, f);
+      b.gate(7.6 + r.int(2) * 0.6, f, 0.6, 5, 's');
+      if (r.chance(0.5)) b.solid(5.9, f, 0.8, 1 + r.int(2) * 0.5);
+      b.star(x + 0.9, f + 4.4, r);
+      b.tip('The switch is too high for one. Lift your partner up on your head!');
+    },
+    // A plate in each corner: up on the ledge for the low road, down on the ground for the high road.
+    swap(b, f, r) {
+      const c = 6.6 + r.next() * 0.8;
+      b.solid(c, f + 2.1, 0.6, 2.9); b.gate(c, f, 0.6, 2.1, 'g');
+      b.slab(3.2, f + 1.6, 1.2, {}); b.slab(4.7, f + 3, 1.4, {}); b.plate(4.9, f + 3, 'g', r.chance(0.5) ? r.int(2) : null);
+      b.plate(c + 1.3, f, 'g', null);
+      b.star(c - 0.7, f + 1.4, r);
+      b.tip('One climbs up to the plate, the other slips under the wall.');
+    },
   };
-  const EASY = ['gate', 'boost', 'hop', 'lift', 'bridge'];
+  const EASY = ['gate', 'boost', 'hop', 'lift', 'bridge', 'perch', 'swap'];
   const ALL = [...EASY, 'split', 'trust'];
 
+  // ---------------------------------------------------------------- Level shapes, shared by the climbing games
+  const random = (seed) => { const next = rng(seed); return { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p, range: (a, b) => a + next() * (b - a), pick: (a) => a[Math.floor(next() * a.length)] }; };
+  /* The order of things from the bottom up: 'room' = a puzzle room (6 high, out on the far side), 'climb' = an open space of
+     any height, out on either side. from = the side you come in on (-1 left, 1 right). */
+  function plan(r, rooms, { climbs = 0.75, tallest = 9 } = {}) {
+    const list = []; let y = 1; let from = r.chance(0.5) ? -1 : 1; let had = 0;
+    for (let k = 0; k < rooms; k++) {
+      list.push({ kind: 'room', y, h: 6, from, to: -from, k }); y += 6; from = -from;
+      if (k < rooms - 1 && (r.chance(climbs) || (!had && k === rooms - 2))) {
+        const h = 5 + r.int(tallest - 4); const to = r.chance(0.5) ? -1 : 1;
+        list.push({ kind: 'climb', y, h, from, to }); y += h; from = to; had++;
+      }
+    }
+    list[list.length - 1].last = true;
+    list.H = y;
+    return list;
+  }
+  // Outer walls, ground and roof, and the floor of every section with its hole.
+  function shell(solids, list) {
+    const { H: top } = list;
+    solids.push({ x: 0, y: 0, w: 1, h: top }, { x: W - 1, y: 0, w: 1, h: top }, { x: 1, y: 0, w: W - 2, h: 1 }, { x: 1, y: top - 1, w: W - 2, h: 1 });
+    list.forEach((q, i) => { if (i) solids.push({ x: q.from < 0 ? 3 : 1, y: q.y - 1, w: W - 4, h: 1 }); });
+  }
+  // The way out of a puzzle room, drawn left to right. Rooms that need the middle step to get back only use the first two.
+  function stairs(r, y, back, step, solid) {
+    const kind = r.int(back ? 2 : 4);
+    if (kind === 0) { step(9.6, y + 2, 1.4); step(11.3, y + 4, 1.7); } else if (kind === 1) { step(9.6, y + 2, 1.2); step(11.6, y + 3.9, 1.4); } else if (kind === 2) { step(11.2, y + 2, 1.8); step(11.3, y + 4, 1.7); } else { solid(11.2, y, 1.8, 1.9); step(11.3, y + 3.9, 1.7); }
+  }
+
+  // Can a box get from one ledge to another in one jump? Tries it with the real movement; returns the time it took, or 0.
+  // It has to work in at least three different ways, so no jump ever needs a perfect take-off.
+  function hop(L, who, a, b, lifts = null) {
+    const env = { active: hop.all, partner: null, partnerDx: 0, lifts: lifts || L.lifts.map((l) => l.y0) };
+    const goal = b.x + b.w / 2 - SIZE / 2; const lo = a.x + 0.05; const hi = Math.max(lo, a.x + a.w - SIZE - 0.05);
+    const near = Math.max(lo, Math.min(hi, goal)); let wins = 0; let best = 0;
+    for (const x of [near, near + 1.2, near - 1.2, b.x - SIZE - 0.15, b.x + b.w + 0.15, b.x - SIZE - 0.9, b.x + b.w + 0.9, lo, hi]) {
+      if (x < lo - 0.01 || x > hi + 0.01) continue;
+      for (const wait of [0, 5, 9]) {
+        const p = newPlayer({ x, y: a.y });
+        for (let i = 0; i < 80; i++) {
+          const d = goal - p.x;
+          step(L, p, who, { dir: i < wait || Math.abs(d) < 0.1 ? 0 : Math.sign(d), jump: i === 0 }, 1 / 60, env);
+          if (p.dead) break;
+          if (i > 2 && p.ground) { if (Math.abs(p.y - b.y) < 0.03 && p.x + SIZE > b.x + 0.1 && p.x < b.x + b.w - 0.1) { best = best || (i + 1) / 60; if (++wins >= 3) return best; break; } if (p.y < Math.min(a.y, b.y) - 0.1) break; }
+        }
+      }
+    }
+    return 0;
+  }
+  hop.all = { has: (id) => !/^off/.test(id) };
+
+  /* Fills an open space with a random way up. Every jump is tried out with the real movement; if one doesn't work, it is
+     drawn again. q = a section from plan(). Returns the ledges in climbing order (two lists when each colour has its own way). */
+  const CLIMBS = {
+    ledges: 'Jump your way up, any way you like.', blocks: 'Mind your head! Go around the blocks.', shelves: 'Up you go, from side to side.',
+    pillars: 'Climb the pillars.',
+    planks: 'Rotten planks! They give way soon after you land, so keep moving.', movers: 'Wait for the moving platform, then ride it up.', colours: 'Everybody has their own way up. White ledges are for both.',
+  };
+  const flat = (r, who) => ({ y: 0, w: r.range(1.3, 2.7), who });
+  const clash = (e, o) => Math.abs(e.y - o.y) < 0.6 && overlap(e.x - 0.15, e.x + e.w + 0.15, o.x, o.x + o.w);
+  function route(r, q, style, who, other = []) { // ledges from the floor to the hole, not yet tested
+    const end = { x: q.to < 0 ? 1 : W - 1 - 1.7, y: q.y + q.h - 2, w: 1.7, who: null };
+    const out = []; const total = q.h - 2; const n = Math.max(1, Math.ceil(total / r.range(1.6, 1.95))); const rise = total / n;
+    let c = end.x + 0.85; let side = q.to;
+    if (style === 'pillars') { // a staircase of columns, from the hole you came in by to the one on the other side
+      const cuts = [0]; for (let k = 1; k < n; k++) cuts.push(cuts[k - 1] + r.range(0.8, 1.2));
+      const wide = r.range(6.8, 7.8) / cuts[n - 1];
+      for (let k = 1; k < n; k++) { const w = (cuts[k] - cuts[k - 1]) * wide; const x = 11 - wide * (cuts[n - 1] - cuts[k - 1]); out.push({ x: q.to > 0 ? x : W - x - w, y: q.y + rise * k, w, who }); }
+      out.push(end); return out;
+    }
+    for (let k = n - 1; k >= 1; k--) { // from the top down
+      const e = flat(r, who); e.y = q.y + rise * k;
+      if (style === 'shelves') { e.w = r.range(5.5, 7.6); e.x = side < 0 ? 1 : W - 1 - e.w; side = -side; } else {
+        const away = q.floor ? q.floor.x + q.floor.w / 2 - c : 0; // starting from a small ledge: don't wander off too far
+        const go = Math.abs(away) > k * 2 ? Math.sign(away) : c < 3.5 ? 1 : c > W - 3.5 ? -1 : r.chance(0.5) ? 1 : -1;
+        if (style === 'colours') e.w = r.range(1.2, 1.8);
+        const c0 = c;
+        for (let j = 0; j < 12; j++) { // the two colours keep clear of each other
+          c = Math.max(1 + e.w / 2, Math.min(W - 1 - e.w / 2, c0 + (j % 3 === 2 ? -go : go) * r.range(style === 'colours' ? 0.4 : 1.6, 3.6))); e.x = c - e.w / 2;
+          if (!other.some((o) => clash(e, o))) break;
+        }
+      }
+      out.unshift(e);
+    }
+    out.push(end);
+    return out;
+  }
+  function climb(r, L, q, { styles = ['ledges', 'blocks', 'shelves', 'pillars', 'colours'], make = null } = {}) {
+    const floor = q.floor || { x: q.first ? 1 : q.from < 0 ? 3 : 1, y: q.y, w: q.first ? W - 2 : W - 4 };
+    const roof = q.open ? null : { x: q.to < 0 ? 3 : 1, y: q.y + q.h, w: W - 4 };
+    for (let tries = 0; tries < 60; tries++) {
+      const style = tries > 45 ? 'ledges' : r.pick(q.from === q.to || q.floor ? styles.filter((x) => x !== 'pillars') : styles); const mark = [L.solids.length, L.slabs.length, L.lifts.length];
+      const undo = () => { L.solids.length = mark[0]; L.slabs.length = mark[1]; L.lifts.length = mark[2]; };
+      const lists = [route(r, q, style, style === 'colours' ? 0 : null)]; if (style === 'colours') lists.push(route(r, q, style, 1, lists[0].slice(0, -1)));
+      if (style === 'colours') {
+        lists[1].pop(); lists[1].push(lists[0][lists[0].length - 1]);
+        // Pink and blue ledges never overlap, so it's always clear whose is whose
+        if (lists[0].slice(0, -1).some((e) => lists[1].slice(0, -1).some((o) => clash(e, o)))) continue;
+      }
+      if (style === 'movers') { // one ledge glides up and down, and does the work of two
+        const list = lists[0]; if (list.length < 3) continue;
+        const k = r.int(list.length - 2); list[k].glide = list[k + 1].y; list.splice(k + 1, 1);
+      }
+      const drawn = new Set();
+      for (const list of lists) list.forEach((e, i) => {
+        if (drawn.has(e)) return; drawn.add(e); const top = i === list.length - 1;
+        if (!top && (style === 'blocks' || style === 'shelves')) { const h = style === 'blocks' ? Math.min(r.range(0.4, 1), e.y - q.y - 0.95) : 0.4; L.solids.push({ x: e.x, y: e.y - h, w: e.w, h }); } else if (!top && style === 'pillars') L.solids.push({ x: e.x, y: q.y, w: e.w, h: e.y - q.y });
+        else if (e.glide) L.lifts.push({ x: e.x, w: e.w, y0: e.y, y1: e.glide, id: `glide${L.lifts.length}`, period: r.range(3.6, 5), phase: r.next() });
+        else { const s = { x: e.x, y: e.y, w: e.w, who: e.who, need: null }; if (make && !top) make(s, style); L.slabs.push(s); }
+      });
+      const extra = r.int(3); // a few more ledges that lead nowhere in particular
+      if (style === 'ledges') for (let i = 0; i < extra; i++) { const w = r.range(1, 2); L.slabs.push({ x: r.range(1, W - 1 - w), y: q.y + r.range(1.5, q.h - 1.6), w, who: null, need: null }); }
+      let time = 0; let ok = true;
+      lists.forEach((list, k) => {
+        const way = [...(q.first || q.floor ? [] : [{ x: q.from < 0 ? 1.1 : W - 2.8, y: q.y - 2, w: 1.7 }]), floor, ...list, ...(roof ? [roof] : [])];
+        for (let i = 1; ok && i < way.length; i++) { const from = way[i - 1]; const t = hop(L, style === 'colours' ? k : 0, from.glide ? { ...from, y: from.glide } : from, way[i], from.glide ? L.lifts.map((l) => l.y1) : null); if (t) { if (!k) time += t; } else ok = false; }
+      });
+      if (ok) return { style, lists, time, hops: lists[0].length + 1 };
+      undo();
+    }
+    return null;
+  }
+
+  // Where the gliding platforms are at time t (seconds), the same on both screens.
+  const glide = (L, t) => L.lifts.map((l) => l.y0 + (l.y1 - l.y0) * (0.5 - 0.5 * Math.cos((t / l.period + l.phase) * 2 * Math.PI)));
+
+  // Turns a colour a little further round the colour wheel, so every level has its own mood. White and grey stay put.
+  const shifted = new Map();
+  function shift(hex, deg) {
+    const key = hex + Math.round(deg); if (shifted.has(key)) return shifted.get(key);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255); const hi = Math.max(r, g, b); const lo = Math.min(r, g, b); const l = (hi + lo) / 2; const d = hi - lo;
+    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0; const h = !d ? 0 : hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    const out = `hsl(${Math.round(h * 60 + deg + 720) % 360},${Math.round(s * 100)}%,${Math.round(l * 100)}%)`; shifted.set(key, out);
+    return out;
+  }
+
+  const tone = (rgb, deg) => shift(`#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`, deg);
+
+  const roomsFor = (stage) => (stage <= 1 ? 2 : stage <= 5 ? 3 : 4);
   function build(seed, stage = 1, forced = null) {
-    const next = rng(seed);
-    const r = { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p };
+    const r = random(seed); const n = forced ? forced.length : roomsFor(stage);
+    const list = plan(r, n);
     const L = {
-      seed, stage, W, H, floors: FLOORS, solids: [], slabs: [], gates: [], lifts: [],
+      seed, stage, W, H: list.H, hue: r.int(12) * 30, floors: [], solids: [], slabs: [], gates: [], lifts: [],
       plates: [], buttons: [], spikes: [], stars: [], spots: [], entries: [], tips: [], pieces: [], door: null, starts: [],
     };
-    let flip = r.chance(0.5);
-
-    // Pick three different puzzles; from stage 2 at least one is a trickier one.
-    const pool = [...(stage <= 1 ? EASY : ALL)];
-    const chosen = forced ? [...forced] : [];
-    while (chosen.length < 3) chosen.push(pool.splice(r.int(pool.length), 1)[0]);
-    if (!forced && stage >= 2 && !chosen.some((c) => c === 'split' || c === 'trust')) chosen[r.int(3)] = r.chance(0.5) ? 'split' : 'trust';
-
-    const mx = (x, w) => (flip ? W - x - w : x);
-    // Outer walls, ground and roof.
-    L.solids.push({ x: 0, y: 0, w: 1, h: H }, { x: W - 1, y: 0, w: 1, h: H }, { x: 1, y: 0, w: W - 2, h: 1 }, { x: 1, y: H - 1, w: W - 2, h: 1 });
-
-    FLOORS.forEach((f, k) => {
-      const id = (s) => `${s}${k}`;
-      if (k > 0) L.solids.push({ x: mx(3, W - 4), y: f - 1, w: W - 4, h: 1 }); // floor with a gap at the entry side
+    // Different puzzles in every room; from stage 2 at least one is a trickier one.
+    const pool = [...(stage <= 1 ? EASY : ALL)]; const chosen = forced ? [...forced] : [];
+    while (chosen.length < n) chosen.push(pool.splice(r.int(pool.length), 1)[0]);
+    if (!forced && stage >= 2 && !chosen.some((c) => c === 'split' || c === 'trust')) chosen[r.int(n)] = r.chance(0.5) ? 'split' : 'trust';
+    shell(L.solids, list);
+    list.forEach((q, i) => {
+      const f = q.y; const flip = q.from > 0; const mx = (x, w) => (flip ? W - x - w : x);
+      L.floors.push(f); L.entries.push({ x: mx(3.2, SIZE), y: f });
+      if (q.kind === 'climb') { let way = null; while (!way) way = climb(r, L, q);
+        q.style = way.style; L.pieces.push(`~${q.style}`); L.tips.push(CLIMBS[q.style]); return; }
+      const id = (s) => `${s}${i}`; let back = false;
+      const step = (x, y, w) => L.slabs.push({ x: mx(x, w), y, w, who: null, need: null });
       const b = {
         solid: (x, y, w, h) => L.solids.push({ x: mx(x, w), y, w, h }),
         gate: (x, y, w, h, g) => L.gates.push({ x: mx(x, w), y, w, h, id: id(g), dir: flip ? -1 : 1 }),
-        // The lower floors already have this step as part of their stairs up.
-        backStep: () => { if (k === 2) L.slabs.push({ x: mx(9.6, 1.1), y: f + 2, w: 1.1, who: null, need: null }); },
+        backStep: () => { back = true; },
         slab: (x, y, w, o) => L.slabs.push({ x: mx(x, w), y, w, who: o.who ?? null, need: o.need ? id(o.need) : null, trust: !!o.trust, fake: !!o.fake }),
         lift: (x, y, w, h, g) => L.lifts.push({ x: mx(x, w), w, y0: y, y1: y + h, id: id(g) }),
         plate: (x, y, g, who) => L.plates.push({ x: mx(x, 1), y, w: 1, id: id(g), who }),
@@ -147,17 +301,10 @@
         star: (cx, cy, rr) => L.stars.push({ x: mx(cx, 0), y: cy, who: [0, 1, null][rr.int(3)] }),
         tip: (t) => L.tips.push(t),
       };
-      PIECES[chosen[k]](b, f, r);
-      L.pieces.push(chosen[k]);
-      L.entries.push({ x: mx(3.2, SIZE), y: f });
-      if (k === 0) L.starts = [{ x: mx(1.3, SIZE), y: f }, { x: mx(2.3, SIZE), y: f }];
-      if (k < 2) { // two steps up through the gap in the next floor
-        L.slabs.push({ x: mx(9.6, 1.4), y: f + 2, w: 1.4, who: null, need: null });
-        L.slabs.push({ x: mx(11.3, 1.7), y: f + 4, w: 1.7, who: null, need: null });
-        flip = !flip; // the next floor is entered from the side we just climbed
-      } else {
-        L.door = { x: mx(10.9, 2), y: f, w: 2, h: 2.4 };
-      }
+      PIECES[chosen[q.k]](b, f, r);
+      L.pieces.push(chosen[q.k]);
+      if (i === 0) L.starts = [{ x: mx(1.3, SIZE), y: f }, { x: mx(2.3, SIZE), y: f }];
+      if (q.last) { if (back) step(9.6, f + 2, 1.1); L.door = { x: mx(10.9, 2), y: f, w: 2, h: 2.4 }; } else stairs(r, f, back, step, b.solid);
     });
     return L;
   }
@@ -262,7 +409,7 @@
   }
 
   return {
-    W, H, SIZE, GRAV, FLOORS, PINK, BLUE, PIECES: Object.keys(PIECES), EASY, build, step, moveLifts, newPlayer,
-    under, pressing, touchingButton, inDoor, touchingStar, overlap, rng,
+    W, H, SIZE, GRAV, PINK, BLUE, PIECES: Object.keys(PIECES), EASY, build, step, moveLifts, newPlayer,
+    under, pressing, plan, climb, shell, stairs, hop, shift, tone, random, glide, CLIMBS, touchingButton, inDoor, touchingStar, overlap, rng,
   };
 });

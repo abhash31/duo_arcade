@@ -16,7 +16,7 @@ const key = (p) => `${Math.round(p.x * 4)},${Math.round(p.y * 10)}`;
 // frozen: 0 or 1 = that box isn't there and the other has the lantern (the cave must then be impossible)
 // room: only cross room k, from its left edge to the next room's; lamp = who carries the lantern at the start
 function solve(L, { frozen = null, limit = 30000, room = null, lamp: first = 0 } = {}) {
-  const goalX = room === null ? null : (L.rooms[room + 1] ? L.rooms[room + 1].x - 0.6 : L.door.x);
+  const goalX = room === null ? null : L.rooms[room].x + L.rooms[room].w - 0.6;
   const seen = new Set(); const heap = [];
   const put = (n) => { heap.push(n); let i = heap.length - 1; while (i > 0) { const q = (i - 1) >> 1; if (heap[q].score >= heap[i].score) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } };
   const take = () => {
@@ -31,7 +31,7 @@ function solve(L, { frozen = null, limit = 30000, room = null, lamp: first = 0 }
   const press = (p, who) => L.plates.filter((q) => T.pressing({ ...p, ground: true }, who, q)).map((q) => q.id);
   const start = [L.starts[0], L.starts[1]];
   if (room !== null) { // side by side at the end of the previous room; the one with the lantern in front
-    const y = room ? L.rooms[room - 1].y : L.starts[0].y; const x = L.rooms[room].x - 0.9;
+    const x = L.rooms[room].x - 0.9; const { y } = L.floors.find((q) => x - 0.4 >= q.x - 0.01 && x < q.x + q.w);
     start[first] = { x, y }; start[1 - first] = { x: x - 0.4, y };
   }
   if (frozen !== null) start[frozen] = { x: -50, y: 0 };
@@ -72,9 +72,11 @@ function solve(L, { frozen = null, limit = 30000, room = null, lamp: first = 0 }
   }
   return { ok: false, tried, far: +far.toFixed(1) };
 }
-// The whole cave, room by room (rooms only touch at flat ground), with either player holding the lantern at each one.
+// Steps between rooms have to be low enough to jump, both ways.
+const walkable = (L) => L.floors.every((q, i) => !i || Math.abs(q.y - L.floors[i - 1].y) < 2.1 || Math.abs(q.x - L.floors[i - 1].x - L.floors[i - 1].w) > 0.01);
+// The whole cave, room by room, with either player holding the lantern at each one.
 function solveRooms(L) {
-  let tried = 0;
+  let tried = 0; if (!walkable(L)) return { ok: false, tried, room: 'steps' };
   for (let k = 0; k < L.rooms.length; k++) for (const lamp of [0, 1]) {
     const r = solve(L, { room: k, lamp, limit: 12000 }); tried = Math.max(tried, r.tried);
     if (!r.ok) return { ok: false, tried, room: `${k}:${L.rooms[k].name}`, lamp };

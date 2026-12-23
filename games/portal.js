@@ -2,15 +2,15 @@
 // both ends of the portal and who is at the exit.
 const Engine = require('../public/portal-engine');
 const { clean } = require('./live');
+const fresh = require('./fresh');
 
 const HEARTS = 5;
+const SPARE = 3; // wild rooms to keep ready
 
 function newRoom(s) {
-  s.seed = 1 + Math.floor(Math.random() * 2 ** 31);
-  let map = Engine.build(s.seed, s.level);
-  // Not the same kind of room twice in a row
-  for (let i = 0; i < 8 && s.level > 1 && s.map && map.name === s.map.name; i++) { s.seed = 1 + Math.floor(Math.random() * 2 ** 31); map = Engine.build(s.seed, s.level); }
-  s.map = map;
+  // Brand-new wild rooms come first: the players' browsers find and check them in the background while you play.
+  s.wild = s.level > 2 && s.found.length && s.map && !s.wild ? s.found.shift() : 0;
+  if (s.wild) { s.seed = 1 + Math.floor(Math.random() * 2 ** 31); s.map = Engine.build(s.seed, s.level, null, false, s.wild); } else s.map = fresh(s, (seed) => Engine.build(seed, s.level));
   s.portals = [null, null];
   s.door = [false, false];
   s.skip = [false, false];
@@ -31,17 +31,17 @@ module.exports = {
     'Plates work while someone stands on them. They hold gates open.',
     'You can’t stand on each other here. The portal is your only way up!',
     `You share ${HEARTS} hearts. Spikes cost one and send you back to the start of the room. The portals stay where they are. Finishing a room gives one heart back.`,
-    'Rooms are random. From room 5 there are wild ones too, thrown together at random and checked so they can always be finished. If you both tap 🔀, you get a different room.',
+    'Rooms are random. From room 3 there are wild ones too. Your phones think up brand-new ones while you play, and check that they can be finished. If you both tap 🔀, you get a different room.',
   ],
 
   create() {
-    const s = { level: 1, hearts: HEARTS, winner: null, over: false, map: null };
+    const s = { level: 1, hearts: HEARTS, winner: null, over: false, map: null, found: [], wild: 0 };
     newRoom(s);
     return s;
   },
 
   view(s) {
-    return { level: s.level, seed: s.seed, hearts: s.hearts, maxHearts: HEARTS, portals: s.portals, door: s.door, skip: s.skip, turn: null, winner: s.winner, over: s.over };
+    return { level: s.level, seed: s.seed, wild: s.wild, search: s.found.length < SPARE, hearts: s.hearts, maxHearts: HEARTS, portals: s.portals, door: s.door, skip: s.skip, turn: null, winner: s.winner, over: s.over };
   },
 
   liveOk(s) { return !s.over; },
@@ -54,6 +54,12 @@ module.exports = {
 
   act(s, idx, a = {}) {
     if (s.over) return 'This game is over.';
+    if (a.type === 'found') { // a wild room found by a player's browser
+      if (!Number.isInteger(a.wild) || a.wild < 1 || a.wild > 2 ** 31) return 'Unknown room.';
+      if (s.found.length >= SPARE || s.found.includes(a.wild)) return { quiet: true };
+      s.found.push(a.wild);
+      return null;
+    }
     if (a.seed !== s.seed) return { quiet: true }; // about a room we've already left
     switch (a.type) {
       case 'portal':

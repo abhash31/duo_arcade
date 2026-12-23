@@ -105,15 +105,17 @@
   };
 
   const WILD = root0.PORTAL_SEEDS || [];
-  function build(seed, level = 1, forced = null, mirror = false) {
+  /* wild = a wild room somebody's browser has just found and checked, used instead of a room of this seed */
+  function build(seed, level = 1, forced = null, mirror = false, wild = 0) {
+    if (wild) { const w = build(wild, level, 'wild'); w.seed = seed; return w; }
     const next = T.rng(seed); const r = { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p };
     const pool = level <= 3 ? EASY : ALL;
     // Which kind of room comes from the level and the seed, so a new seed never repeats the same few in a row for long.
-    const wild = !forced && level > 4 && WILD.length > 0 && r.chance(0.5);
-    if (wild) { const w = build(WILD[r.int(WILD.length)], level, 'wild', r.chance(0.5)); w.seed = seed; return w; }
-    const name = forced || (level === 1 ? 'glass' : pool[r.int(pool.length)]);
+    const old = !forced && level > 2 && WILD.length > 0 && r.chance(level > 4 ? 0.5 : 0.3);
+    if (old) { const w = build(WILD[r.int(WILD.length)], level, 'wild', r.chance(0.5)); w.seed = seed; return w; }
+    const name = forced || pool[r.int(pool.length)];
     const flip = r.chance(0.5) !== mirror; const mx = (x, w) => (flip ? W - x - w : x);
-    const L = { seed, level, name, tip: ROOMS[name].tip, solids: [], slabs: [], gates: [], lifts: [], plates: [], spikes: [], panels: [], glass: [], door: null, starts: [], ceiling: H - 1 };
+    const L = { seed, level, name, hue: (seed % 12) * 30, tip: ROOMS[name].tip, solids: [], slabs: [], gates: [], lifts: [], plates: [], spikes: [], panels: [], glass: [], door: null, starts: [], ceiling: H - 1 };
     const solid = (x, y, w, h, glass = false) => { const s = { x: mx(x, w), y, w, h, glass }; L.solids.push(s); if (glass) L.glass.push(s); b.top = y + h; };
     const b = {
       top: 1, solid, glass: (x, y, w, h) => solid(x, y, w, h, true),

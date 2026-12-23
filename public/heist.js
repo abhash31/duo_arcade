@@ -84,13 +84,14 @@
     const there = me.ground && m > goal.x - (v.carrying ? 0 : 0.6) && m < goal.x + goal.w + (v.carrying ? 0 : 0.6);
     if (v.carrying !== P.carrying) { P.carrying = v.carrying; P.atGoal = false; P.room = null; banner('Got it! 🖼️', 'It’s heavy. Carry it back to the van together!'); }
     if (there !== P.atGoal) { P.atGoal = there; send({ type: 'at', on: there, carrying: v.carrying }); }
-    const room = L.rooms.find((q) => m >= q.x && m < q.x + q.w) || (m < 5 ? 'van' : 'art');
+    const room = L.rooms.find((q) => m >= q.x && m < q.x + q.w) || (m < 5 ? 'van' : m > L.painting.x - 2.2 ? 'art' : 'hall');
     const vault = room.name === 'keys' && L.doors.find((d) => d.x > room.x && d.x < room.x + room.w);
     const step = vault ? (v.open.includes(vault.id) ? 'open' : keyState(vault.id, ctx.you)) : null;
     if (room !== P.room || step !== P.step) {
       P.room = room; P.step = step;
       if (room === 'van') setTip(v.carrying ? 'Get the painting into the van, both of you!' : 'Sneak to the far right to find the painting.');
       else if (room === 'art') setTip(v.carrying ? 'Walk back in step: you can’t go further than your partner keeps up.' : 'There it is! Stand by the painting together to lift it.');
+      else if (room === 'hall') setTip(v.carrying ? 'Mind the steps! Jump them one at a time, close together.' : 'A quiet hallway. Nobody’s watching here.');
       else if (vault) setTip(vaultTip(step, v));
       else setTip(room.tip);
     }
@@ -127,7 +128,7 @@
 
     // Plain wall, darker the deeper you go in
     const deep = Math.max(0, Math.min(1, P.cam.x / Math.max(1, L.end - VIEW_W)));
-    g.fillStyle = `rgb(${Math.round(64 - 26 * deep)},${Math.round(56 - 24 * deep)},${Math.round(84 - 24 * deep)})`; g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = M.tone([64 - 26 * deep, 56 - 24 * deep, 84 - 24 * deep], L.hue); g.fillRect(0, 0, canvas.width, canvas.height);
     for (const r of L.rooms) if (seen(r.x, 0.3)) box(r.x - 0.08, r.y, 0.16, 7, '#00000033');
 
     // Van
@@ -144,8 +145,8 @@
       for (let i = 0; i < 4; i++) box(q - 0.6 + i * 0.3, c.y, 0.28, 2.3, i % 2 ? '#8e2b45' : '#a83a56'); box(q - 0.7, c.y + 2.3, 1.4, 0.12, '#d9a441');
     }
 
-    for (const s of L.solids) if (seen(s.x, s.w)) box(s.x - 0.01, s.y, s.w + 0.02, s.h, '#2a2338');
-    for (const s of L.floors) if (seen(s.x, s.w)) box(s.x, s.y - 0.14, s.w, 0.14, '#a9793f');
+    for (const s of L.solids) if (seen(s.x, s.w)) box(s.x - 0.01, s.y, s.w + 0.02, s.h, M.shift('#2a2338', L.hue));
+    for (const s of L.floors) if (seen(s.x, s.w)) box(s.x, s.y - 0.14, s.w, 0.14, M.shift('#a9793f', L.hue / 2));
 
     // Security
     for (const c of L.cameras) {

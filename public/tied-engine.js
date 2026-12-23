@@ -17,6 +17,10 @@
     step: 'An easy hop, but mind the rope: it only stretches so far.',
     boost: 'Boost your partner up, then jump and HOLD JUMP to climb the rope to them.',
     leap: 'Colour ledges hold only their own colour. Climb the rope onto your partner’s head and jump on from there.',
+    twins: 'A ledge each, side by side. Go up together, then meet on the white one.',
+    roof: 'A wide roof. One of you goes up first, then waits while the other climbs the rope.',
+    pebbles: 'Tiny ledges! Take turns, and keep the rope short.',
+    zigzag: 'Left, right, left. Don’t pull your partner off.',
     swing: 'Only one colour can stand on the peg. The other swings from it, or climbs onto their partner’s head and leaps.',
   };
 
@@ -35,6 +39,8 @@
     const tight = Math.min(1, i / 12); // ledges get smaller higher up
     const width = () => r.range(2.6 - tight * 0.5, 4 - tight);
 
+    // A shelf from the wall, 3 up: wide enough to end within 0.8 of the ledge below it, or nobody could reach it.
+    const near = (b, right, w) => Math.max(w, right ? W - 1 - (b.x + b.w + 0.8) : b.x - 0.8 - 1);
     const PIECES = {
       step: (b) => { const w = width(); return ledge(clamp(r.range(b.x - w - 1.2, b.x + b.w + 1.2), w), b.y + 2, w); },
       boost: (b) => { const w = width(); return ledge(above(b, w), b.y + 3, w); },
@@ -44,6 +50,22 @@
           const w = 1.7; at = ledge(above(at, w, 1.2), at.y + 3, w, who); who = 1 - who;
         }
         const w = width(); return ledge(above(at, w, 1.2), at.y + 3, w);
+      },
+      twins: (b) => { // one small ledge for each of you, then a white one above
+        const w = 1.7; const gap = r.range(0.4, 1.2); const x = clamp(r.range(b.x - 1, b.x + b.w - w - gap - w + 1), w * 2 + gap); const who = r.int(2); const y = b.y + 2;
+        ledge(x, y, w, who); ledge(x + w + gap, y, w, 1 - who);
+        const ww = width(); return ledge(clamp(x + w + gap / 2 - ww / 2 + r.range(-0.8, 0.8), ww), y + 2, ww);
+      },
+      roof: (b) => { const right = r.chance(0.5); const w = near(b, right, r.range(6.5, 8.5)); return ledge(right ? W - 1 - w : 1, b.y + 3, w); },
+      pebbles: (b) => { // small ones, close together, then a proper ledge
+        let at = b; const go = b.x + b.w / 2 < W / 2 ? 1 : -1;
+        for (let k = 0; k < 2; k++) { const w = 1.5; const c = k ? at.x + at.w / 2 + go * r.range(1.6, 2.4) : r.range(b.x + 0.8, b.x + b.w - 0.8); at = ledge(clamp(c - w / 2, w), at.y + 1.7, w); }
+        const w = width(); return ledge(above(at, w, 1.2), at.y + 3, w);
+      },
+      zigzag: (b) => { // shelves from side to side
+        let at = b; let side = b.x + b.w / 2 < W / 2 ? 1 : -1;
+        for (let k = 0; k < 2; k++) { const w = k ? r.range(5.4, 6.4) : near(b, side > 0, r.range(5.4, 6.4)); at = ledge(side > 0 ? W - 1 - w : 1, at.y + (k ? 2 : 3), w); side = -side; }
+        return at;
       },
       swing: (b) => { // only offered when the base is against a wall with a wide gap beside it
         const right = b.x < 2; const w = 13 - (b.x + b.w + 5.4); const ww = right ? w : b.x - 5.4 - 1;
@@ -58,7 +80,7 @@
     const count = 2 + r.int(2) + Math.min(2, Math.floor(i / 4));
     let last = null;
     for (let k = 0; k < count; k++) {
-      const pool = ['boost', 'boost', 'leap', 'leap', 'step'].filter((p) => p !== last || p === 'boost');
+      const pool = ['boost', 'leap', 'leap', 'step', 'twins', 'roof', 'pebbles', 'zigzag'].filter((p) => !out.pieces.slice(-2).includes(p));
       // Never a swing just before the camp: from the peg, one box could hop up there alone.
       const kind = canSwing(base) && last !== 'swing' && k < count - 1 ? (r.chance(0.7) ? 'swing' : 'boost') : pool[r.int(pool.length)];
       out.tips.push({ y: base.y, text: k === 0 && i === 0 ? TIPS.boost : TIPS[kind] });

@@ -91,10 +91,11 @@
     const seen = (x, w) => x + w > P.cam.x - 1 && x < P.cam.x + VIEW_W + 1;
 
     // The cave, fully lit
-    g.fillStyle = '#6a5242'; g.fillRect(0, 0, canvas.width, canvas.height);
-    for (const s of L.solids) if (seen(s.x, s.w)) box(s.x - 0.01, s.y, s.w + 0.02, s.h, '#33262b');
-    for (const s of L.floors) if (seen(s.x, s.w)) box(s.x, s.y - 0.12, s.w, 0.12, '#c79a63');
-    for (const s of L.solids) if (s.h < 10 && seen(s.x, s.w)) box(s.x, s.y + s.h - 0.12, s.w, 0.12, '#c79a63');
+    const tint = (c) => M.shift(c, L.hue);
+    g.fillStyle = tint('#6a5242'); g.fillRect(0, 0, canvas.width, canvas.height);
+    for (const s of L.solids) if (seen(s.x, s.w)) box(s.x - 0.01, s.y, s.w + 0.02, s.h, tint('#33262b'));
+    for (const s of L.floors) if (seen(s.x, s.w)) box(s.x, s.y - 0.12, s.w, 0.12, tint('#c79a63'));
+    for (const s of L.solids) if (s.h < 10 && seen(s.x, s.w)) box(s.x, s.y + s.h - 0.12, s.w, 0.12, tint('#c79a63'));
     for (const s of L.spikes) {
       if (!seen(s.x, s.w)) continue;
       g.fillStyle = '#ff5c5c'; const n = Math.round(s.w * 2); const w = s.w / n;

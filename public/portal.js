@@ -10,12 +10,22 @@
 
   function startRoom(v) {
     const { you, opp } = P.ctx;
-    P.seed = v.seed; P.L = E.build(v.seed, v.level);
+    P.seed = v.seed; P.L = E.build(v.seed, v.level, null, false, v.wild);
     P.me = E.newPlayer(P.L.starts[you]); P.mate = PartnerSync.make(P.L.starts[opp], P.mate);
     P.face = P.L.door.x + 1 > P.me.x ? 1 : -1; P.mine = null; P.shots = []; P.puffs = []; P.boom = null; P.inDoor = false; P.acc = 0; P.shoot = false; P.aim = null; P.tip = null; P.shown = [null, null];
     C.input.jump = false;
     if (v.door[you]) send({ type: 'door', on: false }); // the page was reloaded at the exit: you're back at the start
     banner(`Room ${v.level}`, you ? 'You shoot the blue portal' : 'You shoot the pink portal');
+  }
+  // Finds new wild rooms in the background while the server wants more. Without workers there's always the built-in list.
+  let finder = null;
+  function search(on) {
+    if (!finder) {
+      if (!on || !window.Worker) return;
+      try { finder = new Worker('/portal-worker.js'); } catch { return; }
+      finder.onmessage = (e) => { if (P.v && document.querySelector('.po-canvas')) P.ctx.act({ type: 'found', wild: e.data }); };
+    }
+    finder.postMessage(on);
   }
   function banner(big, small) {
     const b = document.querySelector('.tw-banner');
@@ -87,13 +97,13 @@
     const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(X(x), Y(y + h), w * u, h * u, r * u); };
     const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
 
-    const sky = g.createLinearGradient(0, 0, 0, canvas.height); sky.addColorStop(0, '#16283d'); sky.addColorStop(1, '#25405a');
+    const sky = g.createLinearGradient(0, 0, 0, canvas.height); const tint = (c) => TowerEngine.shift(c, L.hue); sky.addColorStop(0, tint('#16283d')); sky.addColorStop(1, tint('#25405a'));
     g.fillStyle = sky; g.fillRect(0, 0, canvas.width, canvas.height);
-    box(0, -H, W, H + 0.02, '#0d1826'); box(0, H - 0.02, W, H, '#0d1826');
-    for (const s of L.solids) if (!s.glass) box(s.x - 0.01, s.y - 0.01, s.w + 0.02, s.h + 0.02, '#0d1826');
-    for (const s of L.solids) if (!s.glass && s.y + s.h < H - 0.5 && s.y >= 0 && s.w > 1) box(s.x, s.y + s.h - 0.1, s.w, 0.1, '#4d6b88');
+    box(0, -H, W, H + 0.02, tint('#0d1826')); box(0, H - 0.02, W, H, tint('#0d1826'));
+    for (const s of L.solids) if (!s.glass) box(s.x - 0.01, s.y - 0.01, s.w + 0.02, s.h + 0.02, tint('#0d1826'));
+    for (const s of L.solids) if (!s.glass && s.y + s.h < H - 0.5 && s.y >= 0 && s.w > 1) box(s.x, s.y + s.h - 0.1, s.w, 0.1, tint('#4d6b88'));
     for (const s of L.glass) { box(s.x, s.y, s.w, s.h, 'rgba(150,225,255,0.24)'); g.strokeStyle = 'rgba(200,240,255,0.65)'; g.lineWidth = u * 0.05; g.strokeRect(X(s.x), Y(s.y + s.h), s.w * u, s.h * u); }
-    for (const s of L.slabs) box(s.x, s.y - 0.2, s.w, 0.2, '#6f8ba6');
+    for (const s of L.slabs) box(s.x, s.y - 0.2, s.w, 0.2, tint('#6f8ba6'));
 
     // Exit
     const d = L.door; g.save(); g.shadowColor = '#7dffb0'; g.shadowBlur = u * (0.4 + 0.15 * Math.sin(t * 3)); round(d.x + 0.1, d.y, d.w - 0.2, d.h, 0.3); g.fillStyle = '#7dffb026'; g.fill(); g.strokeStyle = '#7dffb0'; g.lineWidth = u * 0.09; g.stroke(); g.restore();
@@ -140,7 +150,7 @@
   let running = false; let last = 0;
   function frame(now) {
     const canvas = document.querySelector('.po-canvas');
-    if (!canvas) { running = false; return; }
+    if (!canvas) { running = false; search(false); return; }
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (P.v && !P.v.over) { P.acc += dt; while (P.acc >= TICK) { P.acc -= TICK; tick(); } if (!P.boom) sendPos(); }
     if (P.L) draw(canvas, now);
@@ -182,6 +192,7 @@
       }
       if (P.seed !== v.seed) startRoom(v);
       if (P.mine !== null && (v.portals[ctx.you] === P.mine || v.portals[ctx.opp] === P.mine)) P.mine = null; // the server knows now
+      search(v.search && !v.over && !document.hidden);
       const top = best(v);
       el.querySelector('.tw-stage').textContent = `Room ${v.level}`;
       el.querySelector('.tw-hearts').textContent = '❤️'.repeat(Math.max(0, v.hearts)) + '🖤'.repeat(v.maxHearts - Math.max(0, v.hearts));

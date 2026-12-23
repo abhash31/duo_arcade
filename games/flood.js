@@ -1,7 +1,8 @@
 // Flood Escape: a co-op climb with rising water. Each browser moves its own box and reports drowning;
-// the server owns the level seed, the clock the water runs on, hearts, valves and who is in the airlock.
+// the server owns the level seed, the clock the water runs on, hearts, rope ladders and who is in the airlock.
 const Engine = require('../public/flood-engine');
 const { clean } = require('./live');
+const fresh = require('./fresh');
 
 const HEARTS = 5;
 
@@ -12,8 +13,7 @@ function restart(s, now) { // both back to the bottom, water back down
   s.exit = [false, false];
 }
 function newLevel(s, now) {
-  s.seed = 1 + Math.floor(Math.random() * 2 ** 31);
-  s.map = Engine.build(s.seed, s.level);
+  s.map = fresh(s, (seed) => Engine.build(seed, s.level));
   s.skip = [false, false];
   s.drowned = null;
   restart(s, now);
@@ -25,14 +25,13 @@ module.exports = {
   noResign: true,
   coop: true,
   rules: [
-    'You’re the pink box and the blue box, and your submarine is flooding! Climb deck by deck and get both of you into the airlock at the top before the water does.',
+    'You’re the pink box and the blue box, and your submarine is flooding! Climb up the shaft and get both of you into the airlock at the top before the water does.',
     'Three buttons: ◀ ▶ and JUMP (or the arrow keys and Space).',
-    `The water waits ${Engine.CALM} seconds, then never stops rising. You can wade through it slowly, but stay under for more than a moment and you drown.`,
-    'Valves: stand on both at the same time to open the door AND pump the water back down.',
-    'Hatches, bridges and the plate lift only work while someone stands on their plate, so take turns helping each other. Hatches never stop you going back.',
-    'The buddy lift only starts with both of you on board.',
-    'High walls: jump from your partner’s head, then hit the red switch to drop a ladder.',
-    'Pink bars hold only pink, blue bars hold only blue.',
+    'The water starts to rise as soon as the level starts, and it never stops. You can wade through it slowly, but stay under for more than a moment and you drown.',
+    'There’s nothing to open or switch off. Just climb!',
+    'High shelves: jump from your partner’s head. As soon as one of you is up, a rope ladder drops down for the other.',
+    'Pink ledges hold only pink, blue ledges hold only blue. White ones are for both.',
+    'Brown planks are rotten: they give way soon after you land, and come back a little later. Yellow platforms glide up and down.',
     `You share ${HEARTS} hearts. If either of you drowns you lose one, and you both start the level again. Escaping gives one back.`,
     'Every level is randomly generated. They get taller and the water gets faster. If you both tap 🔀, you get a different one.',
   ],
@@ -62,8 +61,8 @@ module.exports = {
     if (s.over) return 'This escape is over.';
     if (a.seed !== s.seed || a.attempt !== s.attempt) return { quiet: true }; // about an earlier attempt
     switch (a.type) {
-      case 'latch': // a red switch, or a pair of valves / buddy-lift ends
-        if (![...s.map.buttons, ...s.map.syncs].some((b) => b.id === a.id)) return 'Unknown switch.';
+      case 'latch': // someone got up on a high shelf: the rope ladder drops
+        if (!s.map.buttons.some((b) => b.id === a.id)) return 'Unknown ladder.';
         if (s.latched.includes(a.id)) return { quiet: true };
         s.latched.push(a.id);
         return null;

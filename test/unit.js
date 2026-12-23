@@ -398,12 +398,12 @@ console.log('✓ every game has rules');
   assert.strictEqual(JSON.stringify(E.build(42, 3)), JSON.stringify(E.build(42, 3)), 'both browsers build the same stage');
   assert.notStrictEqual(JSON.stringify(E.build(42, 3)), JSON.stringify(E.build(43, 3)), 'different seeds differ');
   // Random stages, played by a solver with the real physics (more: node test/tower-solver.js 75).
-  for (let i = 0; i < 12; i++) {
-    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + (i % 4));
+  for (let i = 0; i < 6; i++) {
+    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + i);
     const r = solve(L);
     const tag = `seed ${L.seed} stage ${L.stage} (${L.pieces})`;
     assert(r.solvable, `${tag} can be finished`); assert.strictEqual(r.stuck.length, 0, `${tag} has no dead ends`);
-    assert(!r.solo, `${tag} needs both players`); assert.strictEqual(r.stars, 3, `${tag} stars reachable`);
+    assert(!r.solo, `${tag} needs both players`); assert.strictEqual(r.stars, L.stars.length, `${tag} stars reachable`);
   }
   const s = Tw.create(0);
   const go = (idx, a) => Tw.act(s, idx, { seed: s.seed, ...a });
@@ -553,21 +553,21 @@ console.log('✓ every game has rules');
   const E = require('../public/flood-engine');
   const { check } = require('./flood-solver');
   assert.strictEqual(JSON.stringify(E.build(6, 5)), JSON.stringify(E.build(6, 5)), 'both browsers build the same level');
-  // Every puzzle, then random levels, checked by the solver (more: node test/flood-solver.js 16).
-  for (const p of E.PIECES) assert(check(E.build(1 + Math.floor(Math.random() * 1e9), 2, p === 'gap' ? ['hatch', 'gap'] : [p, 'hatch'])).solvable, `${p} can be passed`);
+  // Random levels, checked by the solver (more: node test/flood-solver.js 16).
   for (let i = 0; i < 4; i++) {
-    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + i); const r = check(L); const tag = `seed ${L.seed} level ${L.level} (${L.pieces})`;
+    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + i * 2); const r = check(L); const tag = `seed ${L.seed} level ${L.level} (${L.pieces})`;
     assert(r.solvable, `${tag} can be escaped`); assert.strictEqual(r.stuck.length, 0, `${tag} has no dead ends`); assert(!r.solo, `${tag} needs both boxes`);
   }
-  assert(check(E.build(4, 500)).spare >= 15, 'even far up, the water leaves 15 seconds per deck');
-  // One box in the middle of the buddy lift touches both ends, but that must not start it.
-  const Lb = E.build(3, 1, ['buddy', 'hatch']); const [pa, pb] = Lb.plates; const mid = { x: (pa.x + pb.x + 0.9) / 2 - 0.4, y: pa.y, ground: true };
-  const both = E.pressedBy(Lb, mid, 0); assert(both.has(pa.id) && both.has(pb.id), 'straddles both ends');
-  assert(!E.pairHeld(Lb.syncs[0], both, new Set()), 'one box is not enough'); assert(E.pairHeld(Lb.syncs[0], new Set([pa.id]), new Set([pb.id])), 'two boxes are');
+  const kinds = new Set();
+  for (let i = 0; i < 200; i++) { // every level: a fair pace, nothing to hold or switch off
+    const L = E.build(1 + Math.floor(Math.random() * 2 ** 31), 1 + (i % 30)); L.pieces.forEach((p) => kinds.add(p));
+    assert(L.plates.length === 0 && L.gates.length === 0, 'no plates, no valves, no hatches'); assert(L.pieces.includes('boost'), 'you need each other');
+    const top = L.floors[L.floors.length - 1]; assert(E.waterAt(L, L.par * 1.25) < top, 'a good pair always makes it'); assert(E.waterAt(L, L.par * 2.3 + 5) > top - 1, 'but nobody can take it easy');
+  }
+  for (const k of [...E.STYLES, 'boost']) assert(kinds.has(k), `${k} turns up`);
   // Water
-  const L = E.build(3, 1, ['valves', 'hatch', 'wall']); const v = L.syncs[0].id;
-  assert.strictEqual(E.waterAt(L, 2, 0), E.START, 'calm at first'); assert(E.waterAt(L, 60, 0) > E.waterAt(L, 30, 0), 'then it rises');
-  assert.strictEqual(E.waterAt(L, 60, 0) - E.waterAt(L, 60, E.drainedBy(L, [v])), E.DRAIN, 'valves pump it back');
+  const L = E.build(3, 1); assert(E.waterAt(L, 0) > 0 && E.waterAt(L, 1) > E.waterAt(L, 0), 'it rises from the first second');
+  let wet = 0; while (E.waterAt(L, wet) < 1) wet += 0.1; assert(wet < 6, `the floor is wet after ${wet.toFixed(1)}s`); for (let t = 0; t < 90; t++) assert(E.waterAt(L, t + 1) > E.waterAt(L, t), 'and never stops');
   // Server rules
   const s = Fl.create(0, 0);
   const go = (idx, a, now = 9000) => Fl.act(s, idx, { seed: s.seed, attempt: s.attempt, ...a }, now);
@@ -580,7 +580,7 @@ console.log('✓ every game has rules');
   assert.strictEqual(s.level, 2); assert.strictEqual(s.hearts, 5); assert.notStrictEqual(s.seed, old.seed, 'new random level');
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'drown' }));
   assert(s.over && s.winner === 'draw');
-  console.log('✓ flood escape (random levels escapable, rising water, valves, hearts)');
+  console.log('✓ flood escape (random levels escapable, water from the start, hearts)');
 }
 
 // ---------- Two Worlds
@@ -714,7 +714,7 @@ console.log('✓ every game has rules');
   assert(WILD.length > 100 && new Set(WILD).size === WILD.length, 'plenty of wild rooms');
   for (let i = 0; i < 8; i++) { const seed = WILD[Math.floor(Math.random() * WILD.length)]; check(E.build(seed, 9, 'wild', i % 2 === 1), `wild ${seed}`); }
   const kinds = new Set([...Array(200).keys()].map((i) => E.build(i * 31 + 1, 8).name)); assert.strictEqual(kinds.size, E.ROOMS.length + 1, 'every kind turns up');
-  assert(E.build(77, 1).name === 'glass', 'the first room is a gentle one');
+  const first = new Set([...Array(200).keys()].map((i) => E.build(i * 31 + 1, 1).name)); assert.deepStrictEqual([...first].sort(), ['apart', 'glass', 'ledge'], 'the first room is a gentle one, but not always the same');
   // Portals: speed is kept, and one end alone does nothing
   const L = { solids: [{ x: 0, y: 0, w: 40, h: 1 }, { x: 0, y: 0, w: 1, h: 40 }], slabs: [], gates: [], lifts: [], spikes: [], plates: [], glass: [], panels: [{ x: 5, y: 1, nx: 0, ny: 1 }, { x: 1, y: 10, nx: 1, ny: 0 }, { x: 10, y: 1, nx: 0, ny: 1 }] };
   const drop = (portals, h) => { const p = E.newPlayer({ x: 4.6, y: h }); p.ground = false; let fast = 0; let high = 0; for (let i = 0; i < 90; i++) { E.step(L, p, 0, { dir: 0, jump: false }, 1 / 60, { active: new Set(), portals }); if (p.warps === 1) { fast = Math.max(fast, p.vx); high = Math.max(high, p.y); } } return { p, fast, high }; };
@@ -735,6 +735,23 @@ console.log('✓ every game has rules');
   ok(go(0, { type: 'skip' })); const now = s.seed; assert.strictEqual(now, s.seed); ok(go(1, { type: 'skip' })); assert.notStrictEqual(s.seed, now); assert.strictEqual(s.level, 2);
   for (let i = 0; i < 5; i++) ok(go(i % 2, { type: 'die' })); assert(s.over && s.winner === 'draw');
   console.log('✓ portal pals (random and wild rooms finishable, portals keep speed, aiming, hearts)');
+}
+
+// ---------- Fresh levels: the next one is never much like the last few
+{
+  const share = (a, b) => a.filter((p) => b.includes(p)).length / a.length; const { parts } = require('../games/fresh');
+  for (const [game, at, map, sky] of [['tower', 'stage', 'level'], ['flood', 'level', 'map'], ['prison', 'level', 'map'], ['worlds', 'level', 'map'], ['lights', 'cave', 'map'], ['heist', 'level', 'map'], ['portal', 'level', 'map']]) {
+    const g = G(game); let same = 0; let hue = 0; const n = 40;
+    for (let k = 0; k < n; k++) {
+      const s = g.create(0, 0); s[at] = 4; const skip = () => { for (const i of [0, 1]) g.act(s, i, { type: 'skip', seed: s.seed, attempt: s.attempt }, 0); };
+      skip(); const a = s[map]; skip(); const b = s[map]; same += share(parts(b), parts(a)); hue += a.hue === b.hue ? 1 : 0;
+    }
+    assert(same / n < 0.62, `${game}: ${Math.round((same / n) * 100)}% the same as the level before`); assert(hue / n < 0.2, `${game}: a new colour nearly every time`);
+  }
+  const s = G('portal').create(0); s.level = 3; assert(typeof G('portal').act(s, 0, { type: 'found', wild: 'x' }) === 'string');
+  ok(G('portal').act(s, 0, { type: 'found', wild: 29 })); assert(G('portal').act(s, 1, { type: 'found', wild: 29 }).quiet, 'each room once');
+  for (const i of [0, 1]) G('portal').act(s, i, { type: 'skip', seed: s.seed }); assert.strictEqual(s.map.name, 'wild'); assert.strictEqual(G('portal').view(s, 0).wild, 29, 'a freshly found room comes next');
+  console.log('✓ fresh levels (each one differs from the last, new wild portal rooms)');
 }
 
 // ---------- Lobby: every game is listed once, on the right side

@@ -2,6 +2,7 @@
 // noticed; the server owns the museum seed, the security clock, hearts, vault doors and the painting.
 const Engine = require('../public/heist-engine');
 const { clean } = require('./live');
+const fresh = require('./fresh');
 
 const HEARTS = 5;
 
@@ -15,8 +16,7 @@ function restart(s, now) { // back to the van, or to the painting's room if you 
   s.at = [false, false];
 }
 function newMuseum(s, now) {
-  s.seed = 1 + Math.floor(Math.random() * 2 ** 31);
-  s.map = Engine.build(s.seed, s.level);
+  s.map = fresh(s, (seed) => Engine.build(seed, s.level));
   s.carrying = false;
   s.skip = [false, false];
   s.caught = null;

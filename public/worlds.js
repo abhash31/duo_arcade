@@ -87,7 +87,7 @@
     const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
 
     // Plain background, warm in the sun world and cool in the moon world, brighter towards the top
-    const shade = (y) => { const h = Math.max(0, Math.min(1, y / L.H)); return `rgb(${look.low.map((c, i) => Math.round(c + (look.high[i] - c) * h))})`; };
+    const shade = (y) => { const h = Math.max(0, Math.min(1, y / L.H)); return M.tone(look.low.map((c, i) => c + (look.high[i] - c) * h), L.hue); };
     const bg = g.createLinearGradient(0, canvas.height, 0, 0); bg.addColorStop(0, shade(P.cam)); bg.addColorStop(1, shade(P.cam + VIEW_H));
     g.fillStyle = bg; g.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -96,7 +96,7 @@
     text(ctx.you ? '🌙' : '☀️', d.x + d.w / 2, d.y + 1.8, 0.6, '#fff');
     [0, 1].forEach((p) => { g.globalAlpha = v.exit[p] ? 1 : 0.25; box(d.x + 0.5 + p * 0.6, d.y + 0.85, 0.4, 0.4, COLOR[p]); g.globalAlpha = 1; });
 
-    for (const s of mine.solids) { if (s.hidden) continue; box(s.x, s.y, s.w, s.h, look.wall); box(s.x, s.y + s.h - 0.12, s.w, 0.12, look.edge); }
+    for (const s of mine.solids) { if (s.hidden) continue; box(s.x, s.y, s.w, s.h, M.shift(look.wall, L.hue)); box(s.x, s.y + s.h - 0.12, s.w, 0.12, M.shift(look.edge, L.hue)); }
     for (const s of mine.spikes) {
       g.fillStyle = '#ff5c5c'; const n = Math.round(s.w * 2); const w = s.w / n;
       for (let i = 0; i < n; i++) { g.beginPath(); g.moveTo(X(s.x + i * w), Y(s.y)); g.lineTo(X(s.x + (i + 0.5) * w), Y(s.y + 0.45)); g.lineTo(X(s.x + (i + 1) * w), Y(s.y)); g.fill(); }

@@ -2,6 +2,7 @@
 // the server owns the level seed, chances left, keycards, switches and who is at the getaway hatch.
 const Engine = require('../public/prison-engine');
 const { clean } = require('./live');
+const fresh = require('./fresh');
 
 const CHANCES = 5;
 
@@ -13,8 +14,7 @@ function resetLevel(s, now) { // back to the cell, everything locked again
   s.exit = [false, false];
 }
 function newLevel(s, now) {
-  s.seed = 1 + Math.floor(Math.random() * 2 ** 31);
-  s.map = Engine.build(s.seed, s.level);
+  s.map = fresh(s, (seed) => Engine.build(seed, s.level));
   s.skip = [false, false];
   s.caught = null;
   resetLevel(s, now);

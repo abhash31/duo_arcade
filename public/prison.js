@@ -106,8 +106,9 @@
     const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
 
     // Brick wall background
-    g.fillStyle = '#20262c'; g.fillRect(0, 0, canvas.width, canvas.height);
-    g.fillStyle = '#262d34';
+    const tint = (c) => M.shift(c, L.hue);
+    g.fillStyle = tint('#1c2830'); g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = tint('#22303a');
     for (let r = Math.floor(P.cam); r <= P.cam + VIEW_H; r++) for (let c = 0; c < 7; c++) g.fillRect(X(c * 2 + (r % 2) + 0.05), Y(r + 0.95), 1.9 * u, 0.9 * u);
     // Your cell
     const s0 = L.starts; const cx = Math.min(s0[0].x, s0[1].x) - 0.15;
@@ -146,7 +147,7 @@
     text(open ? 'EXIT' : '🔒', d.x + d.w / 2, d.y + 1.9, 0.5, open ? '#5ee0a0' : '#ff8a8a');
     [0, 1].forEach((p) => { g.globalAlpha = v.exit[p] ? 1 : 0.25; box(d.x + 0.5 + p * 0.6, d.y + 0.95, 0.4, 0.4, COLOR[p]); g.globalAlpha = 1; });
 
-    for (const s of L.solids) { box(s.x, s.y, s.w, s.h, '#5d6a75'); box(s.x, s.y + s.h - 0.1, s.w, 0.1, '#8795a1'); }
+    for (const s of L.solids) { box(s.x, s.y, s.w, s.h, tint('#556a78')); box(s.x, s.y + s.h - 0.1, s.w, 0.1, tint('#8198a8')); }
     for (const c of L.crates) { box(c.x, c.y, c.w, c.h, '#9a6b3f'); g.strokeStyle = '#6d4826'; g.lineWidth = u * 0.07; g.strokeRect(X(c.x + 0.04), Y(c.y + c.h - 0.04), (c.w - 0.08) * u, (c.h - 0.08) * u); }
     for (const s of L.spikes) { // electric floor
       box(s.x, s.y, s.w, 0.12, '#ffe14d'); g.strokeStyle = '#9fe8ff'; g.lineWidth = u * 0.05; g.beginPath();

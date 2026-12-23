@@ -20,7 +20,8 @@
       w: () => 13,
       make(b, f, r) {
         b.floor(0, 2.5); b.pit(2.5, 9); b.floor(11.5, 1.5);
-        for (let i = 0; i < 4; i++) b.slab(3.2 + i * 2.05, f + 0.8 + r.int(3) * 0.4, 1.4, { kind: 'light' });
+        if (r.chance(0.5)) for (let i = 0; i < 4; i++) b.slab(3.2 + i * 2.05, f + 0.8 + r.int(3) * 0.4, 1.4, { kind: 'light' });
+        else { b.slab(3, f + 1, 2.2, { kind: 'light' }); b.slab(6.2, f + 1.2 + r.int(3) * 0.4, 1.8, { kind: 'light' }); b.slab(8.9, f + 0.8, 2, { kind: 'light' }); }
       },
     },
     // Moonstones vanish in the light: the lantern must stay back while the other one crosses, then hits the switch.
@@ -71,21 +72,48 @@
         for (let i = 0; i < 4; i++) b.slab(5.1 + i * 2, f + 0.8, 1.4, { kind: 'light' });
       },
     },
+    // A pillar of crystals: climb it together, then drop down the far side.
+    tower: {
+      tip: 'Climb the crystals together. They go out as soon as the lantern gets too far away.',
+      w: () => 11,
+      make(b, f, r) {
+        const h = 3.6 + r.next(); b.floor(0, 11); b.solid(6, f, 1.2, h);
+        b.slab(2.6 + r.next() * 0.6, f + 1.5, 1.8, { kind: 'light' }); b.slab(4.4, f + 2.9, 1.5, { kind: 'light' });
+        b.slab(7.4, f + 1.7, 1.8, {}); b.slab(7.2, f + 3.2, 1, {});
+      },
+    },
+    // Shades between stepping stones: keep the lantern close while you both jump.
+    marsh: {
+      tip: 'Shades live in this marsh. Hop from stone to stone, and never leave your partner in the dark.',
+      w: () => 12,
+      make(b, f, r) {
+        b.floor(0, 2.6); b.pit(2.6, 1.8); b.floor(4.4, 2.4 + r.next() * 0.4); b.pit(7.2, 1.8); b.floor(9, 3);
+        b.shade(2, 8);
+      },
+    },
+    // The switch is on a dark ledge that only holds you while the lantern is far away.
+    perch: {
+      tip: 'The way up only exists in the dark. The lantern waits far back while the other one gets the switch.',
+      w: () => 14,
+      make(b, f, r, colour) {
+        b.floor(0, 14); b.slab(6, f + 1.6, 1.5, { kind: 'dark', who: colour }); b.slab(7.8, f + 3.1, 1.6, { kind: 'dark', who: colour });
+        b.slab(9.6, f + 3.6, 1.4, {}); b.button(9.9, f + 3.6, 's'); b.gate(12, 7, 's');
+      },
+    },
   };
-  const BLOCKERS = ['shadow', 'sun', 'wall']; // rooms the lantern can't cross without help
-  const EASY = ['light', 'shadow', 'shade', 'wall', 'sun'];
+  const BLOCKERS = ['shadow', 'sun', 'wall', 'perch']; // rooms the lantern can't cross without help
+  const EASY = ['light', 'shadow', 'shade', 'wall', 'sun', 'tower', 'marsh'];
   const roomsFor = (level) => Math.min(6, 2 + Math.ceil(level / 2));
 
   function build(seed, level = 1, forced = null) {
-    const next = T.rng(seed);
-    const r = { next, int: (n) => Math.floor(next() * n), chance: (p) => next() < p };
-    const L = { seed, level, solids: [], slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [], shades: [], suns: [], spots: [], rooms: [], floors: [], door: null, starts: [] };
+    const r = T.random(seed);
+    const L = { seed, level, hue: r.int(12) * 30, solids: [], slabs: [], gates: [], lifts: [], plates: [], buttons: [], spikes: [], shades: [], suns: [], spots: [], rooms: [], floors: [], door: null, starts: [] };
     const names = level <= 1 ? EASY : Object.keys(ROOMS);
     let list = forced;
     if (!list) {
       const n = roomsFor(level); list = [];
-      while (list.length < n) { const c = names[r.int(names.length)]; if (c !== list[list.length - 1]) list.push(c); }
-      if (!list.some((c) => BLOCKERS.includes(c))) list[r.int(n)] = BLOCKERS[r.int(3)];
+      while (list.length < n) { const c = names[r.int(names.length)]; if (!list.slice(-2).includes(c)) list.push(c); }
+      if (!list.some((c) => BLOCKERS.includes(c))) list[r.int(n)] = BLOCKERS[r.int(BLOCKERS.length)];
     }
     let x = 0; let f = 6; let n = 0;
     const ground = (x0, w, y) => { L.solids.push({ x: x0, y: y - 20, w, h: 20 }); L.floors.push({ x: x0, w, y }); };
@@ -93,7 +121,10 @@
     L.solids.push({ x: -4, y: f - 20, w: 5, h: 60 });
     L.starts = [{ x: 3.3, y: f }, { x: 1.5, y: f }]; // pink has the lantern first, so pink stands in front
     list.forEach((name, k) => {
-      f += r.int(3) - 1; if (f < 4) f = 5; // the cave floor goes up and down a little
+      // Between two rooms the cave floor wanders: steps, humps and dips of every size
+      const steps = k ? 1 + r.int(3) : 0;
+      for (let j = 0; j < steps; j++) { const dw = r.range(1.6, 3); f = Math.max(3, Math.min(11, f + r.range(-1.6, 1.6))); ground(x, dw, f); x += dw; }
+      f = Math.max(3, Math.min(11, f + r.range(-1, 1)));
       const room = ROOMS[name]; const w = room.w(r); const x0 = x; const fy = f; const id = (s) => `${s}${k}`;
       const b = {
         floor: (dx, dw) => ground(x0 + dx, dw, fy),

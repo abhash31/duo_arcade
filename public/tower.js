@@ -1,7 +1,7 @@
 /* Starlight Climb — screen, controls and partner syncing. Physics and stages live in tower-engine.js. */
 (() => {
   const E = window.TowerEngine;
-  const { W, H, SIZE } = E;
+  const { W, H, SIZE } = E; // H = rows on screen; taller stages scroll
   const esc = (s) => window.esc(s);
   const COLOR = ['#ff7eb6', '#4da3ff']; const STAR = '#ffd84d';
   const TICK = 1 / 60;
@@ -16,7 +16,7 @@
     const s = T.L.starts[opp];
     T.mate = PartnerSync.make({ x: s.x, y: s.y }, T.mate);
     T.lifts = T.L.lifts.map((l) => l.y0);
-    T.floor = 0; T.tipFloor = -1; T.inDoor = false; T.sent = new Set(); T.boom = null; T.acc = 0; T.active = new Set(); T.input.jump = false;
+    T.cam = 0; T.floor = 0; T.tipFloor = -1; T.inDoor = false; T.sent = new Set(); T.boom = null; T.acc = 0; T.active = new Set(); T.input.jump = false;
     banner(`Stage ${v.stage}`);
   }
   function banner(text) {
@@ -79,18 +79,21 @@
     const px = Math.max(1, Math.round(canvas.clientWidth * Math.min(2, window.devicePixelRatio || 1)));
     if (canvas.width !== px) { canvas.width = px; canvas.height = Math.round((px * H) / W); }
     const u = canvas.width / W; const t = now / 1000;
-    const X = (x) => x * u; const Y = (y) => (H - y) * u;
+    const cam = Math.max(0, Math.min(L.H - H, me.y - 7)); // follow the player up
+    T.cam += (cam - T.cam) * (Math.abs(cam - T.cam) > 8 ? 1 : 0.12);
+    const X = (x) => x * u; const Y = (y) => (H - (y - T.cam)) * u;
     const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(x), Y(y + h), w * u, h * u); };
     const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(X(x), Y(y + h), w * u, h * u, r * u); };
     const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
 
     const sky = g.createLinearGradient(0, 0, 0, canvas.height);
-    sky.addColorStop(0, '#0e1236'); sky.addColorStop(0.6, '#2a1d55'); sky.addColorStop(1, '#4a2660');
+    const up = T.cam / Math.max(1, L.H); const tint = (c) => E.shift(c, L.hue); // darker and starrier the higher you get
+    sky.addColorStop(0, tint('#0e1236')); sky.addColorStop(Math.min(1, 0.6 + up * 0.4), tint('#2a1d55')); if (up < 0.9) sky.addColorStop(1, tint('#4a2660'));
     g.fillStyle = sky; g.fillRect(0, 0, canvas.width, canvas.height);
     const r = E.rng(L.seed); // twinkling background, different for each stage
     for (let i = 0; i < 45; i++) {
       const a = 0.25 + 0.25 * Math.sin(t * (0.5 + r()) + i);
-      g.fillStyle = `rgba(255,255,255,${a})`; g.fillRect(X(1 + r() * 12), Y(1 + r() * 17), u * 0.07, u * 0.07);
+      g.fillStyle = `rgba(255,255,255,${a})`; g.fillRect(X(1 + r() * 12), (1 + r() * 17) * u, u * 0.07, u * 0.07);
     }
 
     // Star door
@@ -100,7 +103,7 @@
     text('★', d.x + d.w / 2, d.y + 1.85, 0.7, STAR);
     [0, 1].forEach((p) => { g.globalAlpha = v.door[p] ? 1 : 0.25; box(d.x + 0.5 + p * 0.6, d.y + 0.95, 0.4, 0.4, COLOR[p]); g.globalAlpha = 1; });
 
-    for (const s of L.solids) { box(s.x, s.y, s.w, s.h, '#5b4a8a'); box(s.x, s.y + s.h - 0.12, s.w, 0.12, '#8d78c9'); }
+    for (const s of L.solids) { box(s.x, s.y, s.w, s.h, tint('#5b4a8a')); box(s.x, s.y + s.h - 0.12, s.w, 0.12, tint('#8d78c9')); }
     for (const s of L.spikes) {
       g.fillStyle = '#ff5c5c';
       const n = Math.round(s.w * 2); const w = s.w / n;
@@ -163,6 +166,8 @@
       boxy(me, ctx.you, Math.sign(me.vx));
       text('▼', me.x + SIZE / 2, me.y + 1.15 + 0.06 * Math.sin(t * 5), 0.28, '#fff');
     }
+    const edge = mate.y > T.cam + H ? 1 : mate.y + SIZE < T.cam ? -1 : 0; // where's my partner?
+    if (edge) text(edge > 0 ? '▲' : '▼', mate.x + SIZE / 2, edge > 0 ? T.cam + H - 0.5 : T.cam + 0.5, 0.6, COLOR[ctx.opp]);
   }
 
   // ---------------------------------------------------------------- Loop

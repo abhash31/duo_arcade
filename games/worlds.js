@@ -2,12 +2,12 @@
 // Each browser moves its own box; the server owns the level seed, hearts, what has been opened and the codes.
 const Engine = require('../public/worlds-engine');
 const { clean } = require('./live');
+const fresh = require('./fresh');
 
 const HEARTS = 5;
 
 function newLevel(s) {
-  s.seed = 1 + Math.floor(Math.random() * 2 ** 31);
-  s.map = Engine.build(s.seed, s.level);
+  s.map = fresh(s, (seed) => Engine.build(seed, s.level));
   s.latched = [];
   s.codes = Object.fromEntries(s.map.codes.map((c) => [c.id, { done: 0, misses: 0 }]));
   s.exit = [false, false];
