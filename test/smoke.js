@@ -261,6 +261,16 @@ async function act(s, action) {
   await act(b, { type: 'caught', ...mz }); assert.strictEqual(a.latest.view.hearts, 4);
   console.log('✓ monster maze (live positions, the monster walks the same way for both)');
 
+  // ---- Jungle Squad: positions, waves and hits reach both players
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'squad', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
+  { const v = a.latest.view; const tag = { seed: v.seed, attempt: v.attempt }; const r = require('../public/squad-engine').build(v.seed, v.level).rooms[0]; const heard = [[], []]; const on = [a, b].map((q, i) => (d) => heard[i].push(d)); a.on('game:live', on[0]); b.on('game:live', on[1]);
+    for (let k = 0; k < 6; k++) { a.emit('game:live', { p: [r.ax + 1, r.ay, 5], n: [k * 60], ...tag }); b.emit('game:live', { p: [r.ax + 2, r.ay, 1], n: [k * 60], ...tag }); await wait(60); }
+    assert(heard[1].some((d) => d.p && d.p[2] === 5), 'position and firing relayed'); assert.strictEqual(a.latest.view.wave, 0, 'the fight starts'); const f = heard.map((h) => h.filter((d) => d.f).flatMap((d) => d.f)); assert(f[0].length && JSON.stringify(f[0]) === JSON.stringify(f[1]), 'both hear the same about the robots');
+    await act(a, { type: 'hurt', ...tag }); assert.deepStrictEqual(b.latest.view.health, [2, 3]); a.off('game:live', on[0]); b.off('game:live', on[1]); }
+  console.log('✓ jungle squad (live positions, the same robots for both, health)');
+
   // ---- Lights Out: positions and the lantern reach the partner
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);
   ({ code } = await emit(a, 'room:create', { game: 'lights', name: 'Asha' }));

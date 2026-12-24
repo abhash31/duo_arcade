@@ -11,7 +11,7 @@ if (process.env.SECTION) {
 } else {
   const want = process.argv[2]; const list = parts.map((p, i) => ({ i, name: p.split('\n')[0].slice(14) })).filter((p) => !want || p.name.toLowerCase().includes(want.toLowerCase()));
   // The slow ones (random levels played by a solver) first, so four at a time finish together
-  const heavy = ['Two Worlds', 'Flood', 'Tied', 'Monster', 'Rooftop', 'Prison', 'Starlight', 'Lights', 'Portal', 'Kitchen']; const rank = (p) => { const k = heavy.findIndex((h) => p.name.includes(h)); return k < 0 ? 99 : k; }; list.sort((a, b) => rank(a) - rank(b));
+  const heavy = ['Two Worlds', 'Flood', 'Tied', 'Monster', 'Jungle', 'Rooftop', 'Prison', 'Starlight', 'Lights', 'Portal', 'Kitchen']; const rank = (p) => { const k = heavy.findIndex((h) => p.name.includes(h)); return k < 0 ? 99 : k; }; list.sort((a, b) => rank(a) - rank(b));
   let bad = 0; let left = list.length; const t0 = Date.now();
   const next = () => {
     const p = list.shift(); if (!p) return; const t = Date.now(); let out = '';

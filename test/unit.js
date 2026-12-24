@@ -5,7 +5,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'chase', 'maze', 'lights', 'flood', 'worlds', 'heist', 'portal', 'kitchen']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'chase', 'maze', 'squad', 'lights', 'flood', 'worlds', 'heist', 'portal', 'kitchen']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -571,6 +571,44 @@ console.log('✓ every game has rules');
   console.log('✓ monster maze (dark random mazes escapable, hearing, shouting, keys, hearts)');
 }
 
+// ---------- Jungle Squad
+{
+  const Sq = G('squad'); const E = require('../public/squad-engine'); const { play } = require('./squad-solver'); const any = () => 1 + Math.floor(Math.random() * 2 ** 31);
+  assert.strictEqual(JSON.stringify(E.build(9, 12)), JSON.stringify(E.build(9, 12)), 'both browsers build the same level');
+  for (let i = 0; i < 400; i++) { // every level
+    const level = 1 + (i % 20); const L = E.build(any(), level); const tag = `seed ${L.seed} level ${level}`; const kinds = new Set(L.foes.map((e) => e.kind)); const know = E.known(level);
+    assert([...kinds].every((k) => k === 'boss' || know.includes(k)), `${tag}: nothing before its time`); const now = E.NEW[level]; if (now) assert(now === 'lifts' ? L.lifts.length : kinds.has(now), `${tag}: the new thing is there`);
+    assert.strictEqual(L.foes.filter((e) => e.kind === 'boss').length, 1); L.rooms.forEach((r, k) => { for (let w = 0; w < r.waves; w++) assert(L.foes.some((e) => e.room === k && e.wave === w), `${tag}: no empty waves`); });
+    for (const e of L.foes) if (e.wave >= 0) { const r = L.rooms[e.room]; for (let t = 3; t < 30; t += 1.7) { const q = E.foeAt(e, t); assert(q.x > r.ax - 2 && q.x + e.w < r.ax + E.ARENA + 2 && q.y >= r.ay - 0.01, `${tag}: ${e.kind} stays in its arena`); } }
+  }
+  // Two bots that play by the real rules win (more: node test/squad-solver.js 8 1 5 10)
+  for (const level of [1, 2, 3, 5, 7, 9, 12]) { let r; let tries = 0; do r = play(level); while (!r.ok && ++tries < 3); assert(r.ok, JSON.stringify(r)); }
+  // Nobody beats a boss alone: its armour follows you
+  { const r = play(1, { alone: 0, max: 150, solo: true }); assert(!r.ok && r.room === r.of, `the boss needs both ${JSON.stringify(r)}`); }
+  // Shots: slow, aimed, and they stop at walls
+  { const L = E.build(5, 1); const q = { ...E.aimed(5, 3, { x: 8.6, y: 2.6 }, 4), at: 0 }; assert(Math.abs(q.vy) < 1e-9 && q.vx === 4); assert(E.shotHits(L, q, 1, { x: 8.6, y: 2.6 }) && !E.shotHits(L, q, 1, { x: 8.6, y: 4 }) && !E.shotHits(L, q, 0.5, { x: 8.6, y: 2.6 })); const down = E.aimed(3, 2, { x: 2.6, y: -9 }, 4); assert(E.lasts(L, down) < 0.6, 'the ground stops it');
+    const n = E.lob(2, 3, 6, 0); assert(Math.abs(E.shotAt(n, E.FUSE - 1e-6).y) < 0.01 && Math.abs(E.shotAt(n, E.FUSE).x - 6) < 0.01, 'a grenade lands where the ring is'); assert(!E.shotHits(L, n, 1, { x: 5.6, y: 0 }) && E.shotHits(L, n, E.FUSE + 0.05, { x: 5.6, y: 0 })); const w = { k: 'w', x: 4, y: 0, vx: 4, vy: 0, end: 12 }; assert(E.shotHits(L, w, 1, { x: 7.6, y: 0 }) && !E.shotHits(L, w, 1, { x: 7.6, y: 1 }), 'you can jump over a shock wave'); }
+  // Your gun: shields only break in their own colour, and the boss only from behind
+  { const L = E.build(5, 1); const p = { x: 3, y: 1 }; const e = { id: 0, kind: 'guard', w: 1, h: 1.2, who: 1 }; const q = { x: 7, y: 1 }; const shot = (who, t, face = 1) => { const [s] = E.fire('blaster', { x: face > 0 ? 3 : 11, y: 1 }, face, E.aim(L, { x: face > 0 ? 3 : 11, y: 1 }, who, face, [t])); let out = []; for (let k = 0; k < 60 && !out.length; k++) out = E.fly(L, s, who, [t], 1 / 60); return out[0].dmg; };
+    assert.deepStrictEqual([shot(0, { e, q, sh: 3 }), shot(1, { e, q, sh: 3 }), shot(0, { e, q, sh: 0 })], [0, 1, 1]); const boss = { e: { id: 1, kind: 'boss', w: 2.8, h: 2.8 }, q: { x: 6, y: 0 }, sh: 0, turned: -1 }; assert.deepStrictEqual([shot(0, boss), shot(1, boss, -1)], [0, 1]); assert.strictEqual(E.fire('spread', p, 1, 0).length, 3); }
+  // Server rules
+  let t = 1000; const s = Sq.create(0, t); const L = s.map; const go = (idx, m) => Sq.act(s, idx, { seed: s.seed, attempt: s.attempt, ...m }, t); const at = (idx, x, y = 0) => Sq.cleanLive(s, { p: [x, y, 1], seed: s.seed, attempt: s.attempt }, idx, t); const run = (secs, a, b) => { for (let k = 0; k < secs / 0.06; k++) { t += 60; at(0, ...a); at(1, ...b); Sq.beat(s, t); } };
+  const r = L.rooms[0]; run(2, [r.ax + 1, r.ay], [r.ax - 5, r.ay]); assert.strictEqual(s.wave, -1, 'the fight waits for both'); run(0.2, [r.ax + 1, r.ay], [r.ax + 2, r.ay]); assert.strictEqual(s.wave, 0); const f = s.foes.find((q) => q.wake !== null); assert(f && f.wake > t - s.startedAt, 'both phones hear about it first');
+  const { hp } = f; assert(go(0, { type: 'hits', l: [[f.id, 1], [999, 5], 'x'] }).quiet); assert.strictEqual(f.hp, hp - 1); const g = s.foes.find((q) => q !== f); const keep = L.foes[f.id].who; f.sh = 2; L.foes[f.id].who = 1; go(0, { type: 'hits', l: [[f.id, 5]] }); assert.strictEqual(f.hp, hp - 1, 'not my shield'); go(1, { type: 'hits', l: [[f.id, 3]] }); assert.deepStrictEqual([f.sh, f.hp], [0, hp - 2]); L.foes[f.id].who = keep; assert(g);
+  run(6, [r.ax + 1, r.ay], [r.ax + 2, r.ay]); assert(s.shots.length && s.shots.every((q) => Number.isFinite(q.vx)), 'they shoot');
+  // Going down and being helped up
+  for (let k = 0; k < 3; k++) ok(go(0, { type: 'hurt' })); assert(s.health[0] === 0 && s.hearts === 5 && Sq.view(s, 0, t).down[0] > 11000); assert(go(0, { type: 'hurt' }).quiet); run(3, [r.ax + 1, r.ay], [r.ax + 6, r.ay]); assert.strictEqual(s.health[0], 0, 'too far away'); run(1.6, [r.ax + 1, r.ay], [r.ax + 1.5, r.ay]); assert.strictEqual(s.health[0], 2, 'helped up');
+  ok(go(0, { type: 'hurt' })); ok(go(0, { type: 'hurt' })); run(12.5, [r.ax + 1, r.ay], [r.ax + 6, r.ay]); assert(s.hearts === 4 && s.health[0] === 3 && Math.abs(s.put[0].x - r.ax - 6) < 0.01, 'too late: a heart, and back next to your partner');
+  const old = { seed: s.seed, attempt: s.attempt }; for (const i of [0, 1]) for (let k = 0; k < 3; k++) go(i, { type: 'hurt' }); assert(s.hearts === 3 && s.attempt === old.attempt + 1 && s.wave === -1 && s.foes[f.id].hp === hp, 'both down: a heart, and the arena starts again'); assert(Sq.act(s, 0, { ...old, type: 'hurt' }, t).quiet && Sq.cleanLive(s, { p: [1, 2, 1], ...old }, 0, t) === null);
+  // Crates: one each time, and gone when you go down
+  const c = L.crates.findIndex((q) => q.gives !== 'medkit'); ok(go(1, { type: 'take', i: c })); assert.strictEqual(s.weapon[1], L.crates[c].gives); assert(go(0, { type: 'take', i: c }).quiet && s.weapon[0] === 'blaster'); for (let k = 0; k < 3; k++) go(1, { type: 'hurt' }); assert.strictEqual(s.weapon[1], 'blaster');
+  // Clearing everything leads to the next level
+  s.health = [3, 3]; s.downAt = [0, 0]; const { seed } = s; for (let k = 0; k < 400 && s.level === 1; k++) { const q = L.rooms[s.room]; run(0.3, [q.ax + 1, q.ay], [q.ax + 2, q.ay]); s.health = [3, 3]; for (const e of s.foes) if (e.wake !== null && !e.dead) { go(0, { type: 'hits', l: [[e.id, 40]] }); go(1, { type: 'hits', l: [[e.id, 40]] }); } } assert(s.level === 2 && s.seed !== seed && s.hearts === 4 && s.room === 0, 'next level, and a heart back');
+  { const before = s.seed; ok(go(0, { type: 'skip' })); ok(go(1, { type: 'skip' })); assert(s.seed !== before && s.level === 2); }
+  for (let n = 0; n < 4; n++) for (const i of [0, 1]) for (let k = 0; k < 3; k++) if (!s.over) go(i, { type: 'hurt' }); assert(s.over && s.winner === 'draw');
+  console.log('✓ jungle squad (random levels winnable, bosses need both, shots, shields, helping up, crates, hearts)');
+}
+
 // ---------- New obstacles: bounce pads, air jets, conveyor belts
 {
   const T = require('../public/tower-engine'); const env = { active: new Set(), lifts: [], partner: null, partnerDx: 0 };
@@ -811,7 +849,7 @@ console.log('✓ every game has rules');
 
 // ---------- Difficulty: every platformer gets harder, little by little
 {
-  const E = Object.fromEntries(['tower', 'flood', 'prison', 'worlds', 'lights', 'heist', 'tied', 'portal', 'chase'].map((n) => [n, require(`../public/${n}-engine`)]));
+  const E = Object.fromEntries(['tower', 'flood', 'prison', 'worlds', 'lights', 'heist', 'tied', 'portal', 'chase', 'squad'].map((n) => [n, require(`../public/${n}-engine`)]));
   const levels = [1, 4, 8, 12, 15]; const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   const curve = (name, get) => levels.map((l) => mean([...Array(60).keys()].flatMap((i) => get(E[name].build(i * 97 + 5, l)))));
   const rises = (tag, list, flat = 0) => { for (let i = 1; i < list.length - flat; i++) assert(list[i] > list[i - 1], `${tag} gets harder every time: ${list.map((v) => v.toFixed(2))}`); };
@@ -824,13 +862,14 @@ console.log('✓ every game has rules');
   rises('rope blades', curve('tied', (L) => [L.blades.length])); rises('rope levels', curve('tied', (L) => [L.end]), 1);
   rises('police', curve('chase', (L) => L.rooms.map((q) => -q.secs / q.par))); rises('police start', curve('chase', (L) => [-L.grace])); rises('chase length', curve('chase', (L) => [L.end]));
   { const Mz = require('../public/maze-engine'); const at = (level) => { const L = Mz.build(level * 31 + 7, level, []); return [L.w * L.h, L.hears, L.shout, L.sees, L.roam, L.hunt, L.rush, -L.nap, -L.glow]; }; let was = at(1); for (let k = 2; k <= 15; k++) { const q = at(k); assert(q.every((n, i) => n >= was[i]) && q.some((n, i) => n > was[i]), `maze ${k} is harder than the one before`); was = q; } assert(was[6] < Mz.RUN, 'running always beats the monster'); }
+  rises('robots', curve('squad', (L) => [L.foes.reduce((a, e) => a + e.hp + e.sh, 0)])); rises('robot bullets', curve('squad', (L) => [L.speed / L.period])); rises('bosses', curve('squad', (L) => L.foes.filter((e) => e.kind === 'boss').map((e) => e.hp)));
   console.log('✓ difficulty (every platformer gets harder step by step)');
 }
 
 // ---------- Fresh levels: the next one is never much like the last few
 {
   const share = (a, b) => a.filter((p) => b.includes(p)).length / a.length; const { parts } = require('../games/fresh');
-  for (const [game, at, map, sky] of [['tower', 'stage', 'level'], ['tied', 'level', 'map'], ['chase', 'level', 'map'], ['maze', 'level', 'map'], ['flood', 'level', 'map'], ['prison', 'level', 'map'], ['worlds', 'level', 'map'], ['lights', 'cave', 'map'], ['heist', 'level', 'map'], ['portal', 'level', 'map']]) {
+  for (const [game, at, map, sky] of [['tower', 'stage', 'level'], ['tied', 'level', 'map'], ['chase', 'level', 'map'], ['squad', 'level', 'map'], ['maze', 'level', 'map'], ['flood', 'level', 'map'], ['prison', 'level', 'map'], ['worlds', 'level', 'map'], ['lights', 'cave', 'map'], ['heist', 'level', 'map'], ['portal', 'level', 'map']]) {
     const g = G(game); let same = 0; let hue = 0; const n = 40;
     for (let k = 0; k < n; k++) {
       const s = g.create(0, 0); s[at] = 4; const skip = () => { for (const i of [0, 1]) g.act(s, i, { type: 'skip', seed: s.seed, attempt: s.attempt }, 0); };

@@ -32,6 +32,7 @@ const GAMES = {
   tied: require('./games/tied'),
   chase: require('./games/chase'),
   maze: require('./games/maze'),
+  squad: require('./games/squad'),
   lights: require('./games/lights'),
   flood: require('./games/flood'),
   worlds: require('./games/worlds'),
