@@ -85,8 +85,9 @@ module.exports = {
     'If you both tap 🔀, you get a different maze.',
   ],
 
-  create(_round, now = Date.now()) {
-    const s = { level: 1, hearts: HEARTS, count: 0, winner: null, over: false };
+  levels: true,
+  create(_round, now = Date.now(), _custom, saved = null) {
+    const s = { level: saved ? saved.level : 1, keep: saved, hearts: HEARTS, count: 0, winner: null, over: false };
     newLevel(s, now);
     return s;
   },

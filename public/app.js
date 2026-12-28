@@ -199,9 +199,30 @@
   $('wordsRestart').addEventListener('click', () => saveWords(true));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('wordsModal').hidden = true; });
 
+  // The level you're on in every co-op game. The server forgets it when it goes to sleep, so both phones remember it.
+  function savedLevels() {
+    try { return JSON.parse(localStorage.getItem('duo.levels')) || {}; } catch { return {}; }
+  }
+  function rememberLevel(st) {
+    const all = savedLevels();
+    if (!st.saved || all[st.game]?.at === st.saved.at) return;
+    try { localStorage.setItem('duo.levels', JSON.stringify({ ...all, [st.game]: st.saved })); } catch { /* private mode: the server still knows it */ }
+  }
+  function levelButtons(st, box) { // out of hearts: the same level again, or right back to the first one
+    const n = st.saved.level;
+    box.querySelector('.btn.primary').textContent = `Try level ${n} again ↻`;
+    let first = box.querySelector('.tw-first');
+    if (!first) {
+      first = document.createElement('button'); first.className = 'btn small tw-first'; first.textContent = 'Start over from level 1';
+      first.addEventListener('click', () => { if (confirm('Go back to level 1? You will both lose the level you’re on.')) socket.emit('game:rematch', { first: true }); });
+      box.append(first);
+    }
+    first.hidden = n < 2;
+  }
+
   function startRoom(game) {
     if (!socket) return;
-    socket.emit('room:create', { game, name: store.name, custom: savedWords(game) }, (res) => {
+    socket.emit('room:create', { game, name: store.name, custom: savedWords(game), saves: savedLevels() }, (res) => {
       if (res.error) $('lobbyError').textContent = res.error;
     });
   }
@@ -254,7 +275,7 @@
   }
 
   function join(code) {
-    socket.emit('room:join', { code, name: store.name }, (res) => {
+    socket.emit('room:join', { code, name: store.name, saves: savedLevels() }, (res) => {
       if (res.error) { $('lobbyError').textContent = res.error; toast(res.error); }
     });
   }
@@ -316,6 +337,7 @@
   function onState(st) {
     const prevKey = current?.view ? `${current.code}:${current.game}:${current.round}` : null;
     current = st;
+    rememberLevel(st);
     direct.setRoom(st.view ? st.code : null, st.you === 0);
     if ($('room').hidden) { scrollTo(0, 0); if (!history.state?.room) history.pushState({ room: 1 }, ''); }
     show('room');
@@ -376,6 +398,8 @@
     const focused = document.activeElement?.dataset?.keep;
 
     ui.render(game, st.view, ctx);
+    const end = st.view.over && st.saved && game.querySelector('.tw-over');
+    if (end) levelButtons(st, end);
 
     game.querySelectorAll('[data-keep]').forEach((el) => {
       if (!ctx.fresh && kept[el.dataset.keep] != null) el.value = kept[el.dataset.keep];

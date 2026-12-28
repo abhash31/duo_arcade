@@ -63,8 +63,9 @@ module.exports = {
     'If you both tap 🔀, you get a different level.',
   ],
 
-  create(_round, now = Date.now()) {
-    const s = { level: 1, hearts: HEARTS, attempt: 0, winner: null, over: false, count: 0, extra: [] };
+  levels: true,
+  create(_round, now = Date.now(), _custom, saved = null) {
+    const s = { level: saved ? saved.level : 1, keep: saved, hearts: HEARTS, attempt: 0, winner: null, over: false, count: 0, extra: [] };
     newLevel(s, now);
     return s;
   },

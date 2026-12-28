@@ -295,6 +295,21 @@ async function act(s, action) {
   assert.strictEqual(a.latest.view.hearts, 4); assert(a.latest.view.elapsed < 200, 'water starts over');
   console.log('✓ flood escape (live positions, water reset)');
 
+  // ---- A level stays until it's beaten: out of hearts, leaving, and a server that has forgotten everything
+  const same = (why, L) => assert.deepStrictEqual([a.latest.view.level, a.latest.view.seed, b.latest.view.seed, a.latest.view.hearts], [L.level, L.seed, L.seed, 5], why);
+  const beat = async () => { for (const p of [a, b]) await act(p, { type: 'exit', on: true, seed: a.latest.view.seed, attempt: a.latest.view.attempt }); };
+  const lose = async () => { for (let i = 0; i < 9 && !a.latest.view.over; i++) await act(b, { type: 'drown', seed: a.latest.view.seed, attempt: a.latest.view.attempt }); assert(a.latest.view.over); };
+  await beat(); assert.strictEqual(a.latest.view.level, 2, 'beaten: on to the next one');
+  const L2 = { level: 2, seed: a.latest.view.seed }; const memory = { flood: a.latest.saved }; assert.strictEqual(memory.flood.seed, L2.seed); assert.deepStrictEqual(a.latest.saved, b.latest.saved, 'both phones remember the same level');
+  await lose(); a.emit('game:rematch'); await wait(80); same('out of hearts: the same level again', L2);
+  b.emit('room:leave'); await wait(80); await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80); same('partner left and came back', L2);
+  for (const [who, mine, theirs] of [['host', memory, undefined], ['guest', undefined, memory], ['the latest of two', { flood: { level: 9, seed: 9, at: 5 } }, memory]]) {
+    a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+    ({ code } = await emit(a, 'room:create', { game: 'flood', name: 'Asha', saves: mine })); await emit(b, 'room:join', { code, name: 'Bunty', saves: theirs }); await wait(80); same(`new room, remembered by ${who}`, L2);
+  }
+  await lose(); a.emit('game:rematch', { first: true }); await wait(80); assert.strictEqual(a.latest.view.level, 1, 'or start over, if you ask for it'); assert.strictEqual(b.latest.saved.level, 1);
+  console.log('✓ kept levels (out of hearts, leaving, new room, starting over)');
+
   // ---- Two Worlds: ghosts reach the partner, a code entered by one opens the other's door
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);
   ({ code } = await emit(a, 'room:create', { game: 'worlds', name: 'Asha' }));

@@ -40,8 +40,9 @@ module.exports = {
     'Every cave is randomly generated, and they get longer. If you both tap 🔀, you get a different one.',
   ],
 
-  create() {
-    const s = { cave: 1, hearts: HEARTS, attempt: 0, winner: null, over: false };
+  levels: true,
+  create(_round, _now, _custom, saved = null) {
+    const s = { cave: saved ? saved.level : 1, keep: saved, hearts: HEARTS, attempt: 0, winner: null, over: false };
     newCave(s);
     return s;
   },

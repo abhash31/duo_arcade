@@ -43,8 +43,9 @@ module.exports = {
     'Every museum is random and has its own one-of-a-kind masterpiece. They get longer, and security gets quicker. A finished heist wins back a heart. If you both tap 🔀, you get a different museum.',
   ],
 
-  create(_round, now = Date.now()) {
-    const s = { level: 1, hearts: HEARTS, loot: [], attempt: 0, winner: null, over: false };
+  levels: true,
+  create(_round, now = Date.now(), _custom, saved = null) {
+    const s = { level: saved ? saved.level : 1, keep: saved, hearts: HEARTS, loot: [], attempt: 0, winner: null, over: false };
     newMuseum(s, now);
     return s;
   },

@@ -9,8 +9,8 @@ const SPARE = 3; // wild rooms to keep ready
 
 function newRoom(s) {
   // Brand-new wild rooms come first: the players' browsers find and check them in the background while you play.
-  s.wild = s.level > 2 && s.found.length && s.map && !s.wild ? s.found.shift() : 0;
-  if (s.wild) { s.seed = 1 + Math.floor(Math.random() * 2 ** 31); s.map = Engine.build(s.seed, s.level, null, false, s.wild); } else s.map = fresh(s, (seed) => Engine.build(seed, s.level));
+  s.wild = s.keep ? s.keep.wild : s.level > 2 && s.found.length && s.map && !s.wild ? s.found.shift() : 0;
+  if (s.wild) { s.seed = s.keep ? s.keep.seed : 1 + Math.floor(Math.random() * 2 ** 31); s.keep = null; s.map = Engine.build(s.seed, s.level, null, false, s.wild); } else s.map = fresh(s, (seed) => Engine.build(seed, s.level));
   s.portals = [null, null];
   s.door = [false, false];
   s.skip = [false, false];
@@ -36,8 +36,9 @@ module.exports = {
     'Rooms are random. From room 3 there are wild ones too. Your phones think up brand-new ones while you play, and check that they can be finished. If you both tap 🔀, you get a different room.',
   ],
 
-  create() {
-    const s = { level: 1, hearts: HEARTS, winner: null, over: false, map: null, found: [], wild: 0 };
+  levels: true,
+  create(_round, _now, _custom, saved = null) {
+    const s = { level: saved ? saved.level : 1, keep: saved, hearts: HEARTS, winner: null, over: false, map: null, found: [], wild: 0 };
     newRoom(s);
     return s;
   },

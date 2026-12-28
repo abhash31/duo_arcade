@@ -43,8 +43,9 @@ module.exports = {
     'Every level is a little harder than the last: smaller stones, faster blades, higher walls and more rooms.',
   ],
 
-  create(_round, now = Date.now()) {
-    const s = { level: 1, hearts: HEARTS, attempt: 0, winner: null, over: false };
+  levels: true,
+  create(_round, now = Date.now(), _custom, saved = null) {
+    const s = { level: saved ? saved.level : 1, keep: saved, hearts: HEARTS, attempt: 0, winner: null, over: false };
     newLevel(s, now);
     return s;
   },

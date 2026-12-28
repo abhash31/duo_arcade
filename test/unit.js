@@ -866,6 +866,25 @@ console.log('✓ every game has rules');
   console.log('✓ difficulty (every platformer gets harder step by step)');
 }
 
+// ---------- The same level until it's beaten: a saved level builds exactly the same one again, and then goes on as usual
+{
+  const { save, clean } = require('../games/fresh'); const now = 1e6; const list = ['tower', 'prison', 'tied', 'chase', 'maze', 'squad', 'flood', 'worlds', 'lights', 'heist', 'portal', 'kitchen'];
+  const look = (s) => JSON.stringify(s.map || (s.stage ? s.level : [s.pantry, s.twist, s.chopper, s.set]));
+  for (const game of list) {
+    const g = G(game); assert(g.levels, `${game} keeps its level`);
+    for (let k = 0; k < 8; k++) {
+      const at = game === 'tower' ? 'stage' : game === 'lights' ? 'cave' : 'level'; const a = g.create(k, now, undefined, { ...save(g.create(k, now)), level: 1 + k * 2 }); assert.strictEqual(a[at], 1 + k * 2);
+      const q = clean(JSON.parse(JSON.stringify({ ...save(a), at: now })), now); assert(q, `${game}: ${JSON.stringify(save(a))}`);
+      const b = g.create(k + 1, now + 5e6, undefined, q); assert.strictEqual(b[at], a[at]); assert.strictEqual(b.seed, a.seed); assert.strictEqual(look(b), look(a), `${game}: exactly the same level`); assert.deepStrictEqual(save(b), save(a), 'and it can be saved again');
+      assert(!b.over && (b.hearts || b.chances) === 5, `${game}: with all hearts back`);
+      if (game !== 'kitchen') { for (const i of [0, 1]) ok(g.act(b, i, { type: 'skip', seed: b.seed, attempt: b.attempt }, now)); assert.notStrictEqual(b.seed, a.seed, `${game}: 🔀 still gives a new one`); }
+    }
+  }
+  const P = G('portal'); const w = P.create(0, 0, undefined, { level: 5, seed: 77, wild: 29 }); assert.strictEqual(w.map.name, 'wild'); assert.strictEqual(P.view(w, 0).wild, 29); assert.strictEqual(save(w).wild, 29, 'wild rooms are kept too');
+  for (const bad of [null, 5, {}, { level: 0, seed: 1, at: 1 }, { level: 2, seed: 'x', at: 1 }, { level: 9999, seed: 1, at: 1 }, { level: 2, seed: 1, at: 2e6 }]) assert.strictEqual(clean(bad, now), null);
+  console.log('✓ kept levels (same level until it is beaten, in all 12 games)');
+}
+
 // ---------- Fresh levels: the next one is never much like the last few
 {
   const share = (a, b) => a.filter((p) => b.includes(p)).length / a.length; const { parts } = require('../games/fresh');

@@ -6,6 +6,8 @@ const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 
+const { save, clean } = require('./games/fresh');
+
 const GAMES = {
   connect4: require('./games/connect4'),
   tictactoe: require('./games/tictactoe'),
@@ -46,13 +48,14 @@ const GAMES = {
 const PORT = process.env.PORT || 3000;
 // Optional shared secret. If set, both of you must type it once on the welcome screen.
 const ACCESS_CODE = (process.env.ACCESS_CODE || '').trim();
+const SAME = 'The level stays the same until you beat it. If you run out of hearts, leave, or come back another day, you carry on with that very level.';
 const ROOM_TTL_MS = 60 * 60 * 1000; // drop a room after an hour with nobody connected
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/healthz', (_req, res) => res.send('ok'));
 app.get('/config', (_req, res) => res.json({ needsCode: !!ACCESS_CODE, games: Object.fromEntries(
-  Object.entries(GAMES).map(([id, g]) => [id, { title: g.title, blurb: g.blurb, rules: g.rules || [], custom: g.custom ? g.custom.help : null, noResign: !!g.noResign, coop: !!g.coop }]),
+  Object.entries(GAMES).map(([id, g]) => [id, { title: g.title, blurb: g.blurb, rules: [...(g.rules || []), ...(g.levels ? [SAME] : [])], levels: !!g.levels, custom: g.custom ? g.custom.help : null, noResign: !!g.noResign, coop: !!g.coop }]),
 ) }));
 
 const server = http.createServer(app);
@@ -88,9 +91,21 @@ function scoreIfOver(room) {
   }
 }
 
+// Which level this room is on. Both phones remember it too, because this server forgets everything when it goes to sleep.
+function keepLevel(room) {
+  if (!GAMES[room.game].levels || !room.state) return;
+  const q = save(room.state);
+  if (!room.saved || room.saved.seed !== q.seed || room.saved.level !== q.level) room.saved = { ...q, at: Date.now() };
+}
+function bringLevel(room, saves) { // a player walks in with the level their phone remembers: the latest one counts
+  if (!GAMES[room.game].levels || room.state || !saves || typeof saves !== 'object') return;
+  const q = clean(saves[room.game]);
+  if (q && (!room.saved || q.at > room.saved.at)) room.saved = q;
+}
+
 function startGame(room) {
   const game = GAMES[room.game];
-  room.state = game.create(room.round, Date.now(), room.custom || undefined);
+  room.state = game.create(room.round, Date.now(), room.custom || undefined, game.levels ? room.saved : undefined);
   room.scored = false;
 }
 
@@ -100,6 +115,7 @@ function publicPlayers(room) {
 
 function sendState(room) {
   const game = GAMES[room.game];
+  keepLevel(room);
   room.players.forEach((p, idx) => {
     if (!p.socketId) return;
     io.to(p.socketId).emit('room:state', {
@@ -113,6 +129,7 @@ function sendState(room) {
       resigned: room.state?.resigned ?? null,
       // Only the count is shared, so one of you can secretly set words for the other.
       custom: room.custom ? { count: room.custom.words.length, mode: room.custom.mode, by: room.custom.by } : null,
+      saved: room.state && room.saved ? room.saved : null,
       view: room.state ? game.view(room.state, idx) : null,
     });
   });
@@ -207,12 +224,13 @@ io.on('connection', (socket) => {
   }
   socket.emit('lobby:rooms', openRooms());
 
-  socket.on('room:create', ({ game, name, custom } = {}, ack = () => {}) => {
+  socket.on('room:create', ({ game, name, custom, saves } = {}, ack = () => {}) => {
     if (!GAMES[game]) return ack({ error: 'Unknown game.' });
     if (roomOf(socket.data.clientId)) leaveRoom(socket);
     const room = {
-      code: makeCode(), game, players: [], state: null, scores: [0, 0], round: 0, chat: [], emptySince: null, custom: null,
+      code: makeCode(), game, players: [], state: null, scores: [0, 0], round: 0, chat: [], emptySince: null, custom: null, saved: null,
     };
+    bringLevel(room, saves);
     // Words remembered by this browser from last time are applied straight away.
     if (custom && custom.words) setCustom(room, 0, String(custom.words).slice(0, 5000), custom.mode);
     rooms.set(room.code, room);
@@ -220,11 +238,12 @@ io.on('connection', (socket) => {
     ack(error ? { error } : { code: room.code });
   });
 
-  socket.on('room:join', ({ code, name } = {}, ack = () => {}) => {
+  socket.on('room:join', ({ code, name, saves } = {}, ack = () => {}) => {
     const room = rooms.get(String(code || '').toUpperCase().trim());
     if (!room) return ack({ error: 'No room with that code.' });
     const current = roomOf(socket.data.clientId);
     if (current && current !== room) leaveRoom(socket);
+    if (room.players.length < 2) bringLevel(room, saves);
     const error = joinRoom(socket, room, cleanName(name));
     ack(error ? { error } : { code: room.code });
   });
@@ -301,9 +320,10 @@ io.on('connection', (socket) => {
     ack({ ok: res.ok.length, bad: res.bad });
   });
 
-  socket.on('game:rematch', () => {
+  socket.on('game:rematch', ({ first } = {}) => { // first: back to level 1
     const room = roomOf(socket.data.clientId);
     if (!room || room.players.length < 2 || !room.state || !room.state.over) return;
+    if (first === true) room.saved = null;
     room.round += 1;
     startGame(room);
     sendState(room);

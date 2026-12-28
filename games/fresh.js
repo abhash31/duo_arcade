@@ -6,6 +6,7 @@ const parts = (map) => (map.pieces || (map.rooms ? map.rooms.map((r) => r.name) 
 module.exports = function fresh(s, build, { tries = 10 } = {}) {
   s.recent = s.recent || [];
   let best = null;
+  if (s.keep) { best = { seed: s.keep.seed, map: build(s.keep.seed) }; s.keep = null; tries = 0; } // carry on with a level you haven't beaten yet
   for (let i = 0; i < tries; i++) {
     const seed = 1 + Math.floor(Math.random() * 2 ** 31); const map = build(seed); const list = parts(map);
     let same = 0;
@@ -19,3 +20,10 @@ module.exports = function fresh(s, build, { tries = 10 } = {}) {
   return best.map;
 };
 module.exports.parts = parts;
+
+// A level stays the same until it's beaten. save = what it takes to build this very level again (extra: wild rooms in Portal Pals,
+// who chops and the twist in Tiny Kitchen); clean = the same from a player's phone, checked.
+const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+module.exports.save = (s) => ({ level: s.stage ?? s.cave ?? s.level, seed: s.seed, wild: s.wild || 0, first: s.first || 0, before: s.before || 'none' });
+module.exports.clean = (q, now = Date.now()) => (!q || !whole(q.level, 1, 500) || !whole(q.seed, 1, 2 ** 31) || !whole(q.at, 0, now) ? null
+  : { level: q.level, seed: q.seed, wild: whole(q.wild, 1, 2 ** 31) ? q.wild : 0, first: q.first === 1 ? 1 : 0, before: String(q.before || 'none').slice(0, 12), at: q.at });

@@ -35,8 +35,9 @@ module.exports = {
     'Don’t like a stage? If you both tap 🔀, you get a new one. How high can you two climb?',
   ],
 
-  create() {
-    const s = { stage: 1, hearts: HEARTS, stars: 0, winner: null, over: false };
+  levels: true,
+  create(_round, _now, _custom, saved = null) {
+    const s = { stage: saved ? saved.level : 1, keep: saved, hearts: HEARTS, stars: 0, winner: null, over: false };
     startStage(s);
     return s;
   },

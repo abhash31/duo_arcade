@@ -29,7 +29,7 @@ module.exports = {
     'You’re cellmates and you’re getting out tonight! One of you is the pink box, the other the blue box. Same three buttons: ◀ ▶ and JUMP (or the arrow keys and Space).',
     'To escape a level: find the pink keycard and the blue keycard (each of you can only take your own colour), then both reach the getaway hatch at the top. It stays locked until you have both cards.',
     'If either of you is caught, the alarm goes off: LOCKDOWN! You both go back to your cell, the keycards are put back and every door locks again.',
-    `You have ${CHANCES} chances for the whole run. Escaping a level gives one back. When they’re gone, the run is over.`,
+    `You have ${CHANCES} chances for the whole run. Escaping a level gives one back. When they’re gone, you start the same level again with all of them back.`,
     'Guards: stay out of the torch beam and don’t bump into them. Stand on the ☎ plate and the guard goes into his booth to answer the phone. Step off and he comes straight back out! You can also try to sneak past behind him.',
     'Searchlights: hide behind the pillars and dash when the light has passed.',
     'Lasers ignore their own colour: pink walks through pink lasers, blue through blue ones.',
@@ -42,8 +42,9 @@ module.exports = {
     'Every prison is randomly generated and gets taller and faster as you go. If you both tap 🔀, you get a different one.',
   ],
 
-  create(_round, now = Date.now()) {
-    const s = { level: 1, chances: CHANCES, attempt: 0, winner: null, over: false };
+  levels: true,
+  create(_round, now = Date.now(), _custom, saved = null) {
+    const s = { level: saved ? saved.level : 1, keep: saved, chances: CHANCES, attempt: 0, winner: null, over: false };
     newLevel(s, now);
     return s;
   },

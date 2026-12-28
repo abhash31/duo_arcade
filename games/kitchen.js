@@ -46,6 +46,7 @@ function newShift(s, seed = 1 + Math.floor(Math.random() * 2 ** 31)) {
   s.rand = rng(seed);
   s.set = rules(s.level);
   s.chopper = (s.level + s.first) % 2;
+  s.before = s.twist || 'none'; // never the same twist twice in a row
   s.twist = s.level === 1 ? 'none' : pick(s, Object.keys(TWISTS).filter((t) => t !== s.twist));
   const slow = s.twist === 'onepan' ? 1.6 : s.twist === 'secret' ? 1.25 : 1; // the harder twists get more time
   s.set.patience *= slow;
@@ -136,9 +137,10 @@ module.exports = {
     'Every shift has random food, orders and pantries, and from the second one a random twist too, like a broken burner or orders only one of you can read. Shifts never run out.',
   ],
 
-  create(round = 0) {
-    const s = { level: 1, hearts: HEARTS, first: round % 2, served: 0, nextId: 0, event: null, winner: null, over: false };
-    newShift(s);
+  levels: true,
+  create(round = 0, _now, _custom, saved = null) {
+    const s = { level: saved ? saved.level : 1, twist: saved ? saved.before : 'none', hearts: HEARTS, first: saved ? saved.first : round % 2, served: 0, nextId: 0, event: null, winner: null, over: false };
+    newShift(s, saved ? saved.seed : undefined);
     return s;
   },
 
