@@ -782,3 +782,61 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 }
 @keyframes sheet { from { transform: translateY(60%); opacity: .4; } }
 @media (hover: none) { .btn:hover:not(:disabled) { background: var(--panel); } .btn.primary:hover:not(:disabled) { filter: none; } .btn.ghost:hover:not(:disabled) { background: transparent; } }
+
+/* ---------- Detective Duo ---------- */
+.dv { position: relative; max-width: 620px; margin: 0 auto; min-height: 340px; }
+.dv-hud { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.dv-title { flex: 1 1 100%; font-size: 17px; }
+.dv-hearts { flex: 1; font-size: 14px; letter-spacing: 1px; }
+.dv-tabs { margin: 0;  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; position: sticky; top: 0; z-index: 3; padding: 6px 0; background: var(--bg); }
+.dv-tabs button { position: relative; min-height: 50px; padding: 4px 2px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); cursor: pointer; font-size: 17px; line-height: 1.2; }
+.dv-tabs span { display: block; font-size: 12px; font-weight: 600; }
+.dv-tabs [aria-selected=true] { background: #ffc94d; border-color: #ffc94d; color: #2a1a00; }
+.dv-tabs .dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.dv-body { padding: 8px 0 20px; }
+.dv h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); }
+.dv-intro { font-size: 16px; line-height: 1.5; margin: 6px 0; }
+.dv-ask { margin: 8px 0; line-height: 1.45; }
+.dv-warn { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #ffc94d1f; line-height: 1.4; }
+.dv-map { display: flex; gap: 3px; margin: 8px 0 12px; }
+.dv-map span { flex: 1 1 0; min-width: 0; padding: 6px 2px; text-align: center; font-size: 10.5px; letter-spacing: -.4px; line-height: 1.15; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.dv-map i, .dv-grid th i { display: block; font-style: normal; font-size: 20px; margin-bottom: 2px; }
+.dv-things { display: flex; flex-wrap: wrap; gap: 6px; }
+.dv-things span { padding: 6px 10px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line); font-size: 14px; }
+.dv-people { display: grid; gap: 6px; }
+.dv-people > div { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); line-height: 1.35; }
+.dv-people i { font-style: normal; font-size: 28px; }
+.dv-people small { display: block; color: #ffc94d; font-size: 14px; }
+.dv-people .clear { opacity: .6; }
+.dv-people .liar { border-color: var(--accent); }
+.dv-clues { display: grid; gap: 8px; }
+.dv-clue { text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); cursor: pointer; font-size: 16px; line-height: 1.4; }
+.dv-clue small { display: block; color: var(--muted); font-size: 13px; margin-bottom: 2px; }
+.dv-clue.said { background: var(--panel); }
+.dv-clue.told { opacity: .55; }
+.dv-clue.told small::after { content: " · told ✓"; color: var(--good); }
+.dv-grid { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+.dv-grid th { font-size: 9.5px; letter-spacing: -.45px; font-weight: 600; line-height: 1.1; padding: 2px 0; vertical-align: bottom; overflow-wrap: anywhere; }
+.dv-grid tr > th:first-child { width: 19%; letter-spacing: 0; text-align: left; font-size: 12.5px; vertical-align: middle; overflow-wrap: normal; }
+.dv-grid td { padding: 0; }
+.dv-grid td button { width: 100%; height: 42px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg2); cursor: pointer; font-size: 18px; font-weight: 800; }
+.dv-grid .m1 { color: var(--bad); }
+.dv-grid .auto { color: #ffffff38; }
+.dv-grid .m2 { background: var(--good); border-color: var(--good); color: #0d2a1b; }
+.dv-grid td.t button { border-color: #ffc94d88; }
+.dv-picks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.dv-picks button { min-height: 46px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); cursor: pointer; text-align: left; font-size: 15px; }
+.dv-picks .on { border-color: #ffc94d; background: #ffc94d2e; font-weight: 700; }
+.dv-picks em { display: block; font-style: normal; font-size: 12px; font-weight: 500; color: var(--good); }
+.dv-picks em::before { content: "✓ "; }
+.dv-say { margin: 16px 0 10px; text-align: center; font-size: 16px; line-height: 1.4; }
+.dv-sure, .dv-next { display: block; width: 100%; min-height: 50px; }
+.dv-solved { line-height: 1.5; }
+.dv-solved .dv-next { margin-top: 12px; }
+.dv .tw-over { z-index: 4; border-radius: 14px; justify-content: flex-start; padding-top: 70px; background: #1c1426f2; }
+.dv-victim { display: flex; gap: 12px; align-items: center; margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #ff5c5c66; background: #ff5c5c1c; line-height: 1.35; }
+.dv-victim i { font-style: normal; font-size: 34px; }
+.dv-victim.murder i { filter: grayscale(1); opacity: .8; }
+.dv-victim small { display: block; color: #ff9a9a; font-size: 13px; }
+.dv-quote { margin: 12px 0; padding: 10px 14px; border-left: 3px solid #ffc94d; background: var(--bg2); border-radius: 0 10px 10px 0; font-style: italic; }
+.dv-quote small { display: block; margin-top: 4px; color: var(--muted); font-style: normal; }

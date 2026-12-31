@@ -5,7 +5,7 @@ const G = (n) => require(`../games/${n}`);
 const ok = (res) => assert.strictEqual(res, null, `move rejected: ${res}`);
 
 // ---------- Every game has rules
-for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'chase', 'maze', 'squad', 'lights', 'flood', 'worlds', 'heist', 'portal', 'kitchen']) {
+for (const n of ['connect4', 'tictactoe', 'colorclash', 'bollywood', 'battleship', 'checkers', 'reversi', 'dots', 'memory', 'gomoku', 'wordduel', 'scramble', 'doodle', 'rps', 'snakes', 'wordladder', 'ludo', 'emoji', 'pig', 'quickdraw', 'npat', 'drawtogether', 'tower', 'prison', 'tied', 'chase', 'maze', 'squad', 'lights', 'flood', 'worlds', 'heist', 'portal', 'kitchen', 'detective']) {
   assert(Array.isArray(G(n).rules) && G(n).rules.length >= 3, `${n} has rules`);
 }
 console.log('✓ every game has rules');
@@ -866,9 +866,38 @@ console.log('✓ every game has rules');
   console.log('✓ difficulty (every platformer gets harder step by step)');
 }
 
+// ---------- Detective Duo: every case has exactly one answer, needs both players, and never leaks it
+{
+  const C = require('../games/detective-cases'); const { check } = require('./detective-solver'); const g = G('detective'); const settings = new Set(); const kinds = {}; let n = 0;
+  for (let k = 0; k < 132; k++) { // checked by trying every possible story (more: node test/detective-solver.js 100)
+    const level = 1 + (k % 11); const c = C.build(1 + Math.floor(Math.random() * 2 ** 31), level); const q = check(c); const tag = `case ${c.seed} level ${level}`; settings.add(c.id); n++;
+    assert(q.one, `${tag} has exactly one answer`); assert(Math.min(...q.alone) >= (c.who.length === 4 ? 2 : 3), `${tag} can't be solved alone`);
+    assert.strictEqual(c.who.length, level < 3 ? 4 : level < 7 ? 5 : 6); assert.strictEqual(c.lies.length, level < 10 ? 1 : 2);
+    assert(new Set(c.who.map((p) => p.name[0])).size === c.who.length && new Set([...c.places, ...c.items].map((p) => p.i)).size === 2 * c.who.length, `${tag}: names and pictures can be told apart`);
+    assert(Math.max(...q.clues) <= 11, `${tag}: not too much to read`); assert(!/undefined|null|NaN/.test(JSON.stringify([c.hands, c.intro, c.lies])), tag); kinds[c.kind] = (kinds[c.kind] || 0) + 1;
+    const all = JSON.stringify([c.hands, c.intro, c.confession, c.words]); assert(!/[{][vc][}]/.test(all), `${tag}: every name filled in`);
+    if (c.kind === 'theft') assert(!c.victim && !/killer|attacker|murder/i.test(all)); else assert(!/thief|loot/i.test(all) && !c.who.some((p) => p.name === c.victim.name) && !c.places.some((p) => p.n === c.victim.found.n) && c.hands.some((h) => h.notes.name === 'Motives') && c.items.every((q) => q.how), `${tag}: ${all}`);
+  }
+  assert(kinds.murder > 20 && kinds.attempt > 10 && kinds.theft > 10, 'murders, attempted murders and thefts');
+  assert(settings.size > 8, 'many different settings'); assert.strictEqual(JSON.stringify(C.build(77, 9)), JSON.stringify(C.build(77, 9)));
+  // Server rules
+  const s = g.create(0, 0); const go = (i, a, now = 60000) => g.act(s, i, { seed: s.seed, ...a }, now); const ans = s.map.answer; const pick = (i, a) => { for (const slot of ['who', 'place', 'item']) ok(go(i, { type: 'pick', slot, v: a[slot] })); };
+  const [v0, v1] = [g.view(s, 0), g.view(s, 1)]; for (const v of [v0, v1]) assert(!/answer|truth|lied|puzzle|hands|confession/.test(Object.keys(v).join()) && v.result === null, 'the answer stays on the server');
+  assert(v0.clues.every((c) => !v1.clues.some((d) => d.text === c.text)), 'different clues'); assert.notStrictEqual(v0.about.name, v1.about.name);
+  assert.strictEqual(typeof go(0, { type: 'sure', on: true }), 'string', 'pick first'); assert.strictEqual(typeof go(0, { type: 'pick', slot: 'toString', v: 0 }), 'string'); assert.strictEqual(typeof go(0, { type: 'pick', slot: 'who', v: 9 }), 'string'); assert.strictEqual(typeof go(0, { type: 'note', grid: 'p', row: 0, col: 9, v: 1 }), 'string');
+  ok(go(0, { type: 'note', grid: 'p', row: 0, col: 1, v: 2 })); assert.strictEqual(g.view(s, 1).notes.p01, 2, 'one notebook'); ok(go(1, { type: 'note', grid: 'p', row: 0, col: 1, v: 0 })); assert.deepStrictEqual(s.notes, {});
+  const wrong = { ...ans, item: (ans.item + 1) % 4 }; pick(0, ans); pick(1, wrong); ok(go(0, { type: 'sure', on: true })); ok(go(1, { type: 'sure', on: true })); assert(s.hearts === 5 && s.event.type === 'differ', 'you have to agree');
+  pick(0, wrong); ok(go(0, { type: 'sure', on: true })); assert.strictEqual(s.hearts, 5); ok(go(1, { type: 'sure', on: true })); assert(s.hearts === 4 && s.level === 1, 'wrong: a heart'); assert.deepStrictEqual(s.sure, [false, false]);
+  ok(go(0, { type: 'hint' })); assert(s.hearts === 3 && !s.map.truth[s.hints[0]].lied, 'a hint clears somebody innocent'); ok(go(0, { type: 'hint' })); ok(go(1, { type: 'hint' })); assert.strictEqual(typeof go(1, { type: 'hint' }), 'string'); assert.strictEqual(s.hearts, 1, 'the last heart is for the accusation'); assert.strictEqual(new Set(s.hints).size, 3);
+  const old = s.seed; pick(0, ans); pick(1, ans); ok(go(0, { type: 'sure', on: true })); ok(go(1, { type: 'sure', on: true }, 200000)); assert(s.level === 2 && s.seed !== old, 'solved: the next case is ready');
+  assert.strictEqual(g.view(s, 0).result.answer.who, ans.who); ok(g.act(s, 0, { type: 'read' })); assert(g.view(s, 0).result === null && g.view(s, 1).result && g.view(s, 0).waiting, 'each reads at their own pace'); assert(g.act(s, 0, { type: 'pick', slot: 'who', v: 0, seed: old }).quiet);
+  s.hearts = 1; const a2 = s.map.answer; const w2 = { ...a2, place: (a2.place + 1) % 4 }; pick(0, w2); pick(1, w2); ok(go(0, { type: 'sure', on: true })); ok(go(1, { type: 'sure', on: true })); assert(s.over && s.winner === 'draw');
+  console.log(`✓ detective duo (${n} random cases with one answer each, never solvable alone, notebook, hints, accusing, hearts)`);
+}
+
 // ---------- The same level until it's beaten: a saved level builds exactly the same one again, and then goes on as usual
 {
-  const { save, clean } = require('../games/fresh'); const now = 1e6; const list = ['tower', 'prison', 'tied', 'chase', 'maze', 'squad', 'flood', 'worlds', 'lights', 'heist', 'portal', 'kitchen'];
+  const { save, clean } = require('../games/fresh'); const now = 1e6; const list = ['tower', 'prison', 'tied', 'chase', 'maze', 'squad', 'flood', 'worlds', 'lights', 'heist', 'portal', 'kitchen', 'detective'];
   const look = (s) => JSON.stringify(s.map || (s.stage ? s.level : [s.pantry, s.twist, s.chopper, s.set]));
   for (const game of list) {
     const g = G(game); assert(g.levels, `${game} keeps its level`);
@@ -882,7 +911,7 @@ console.log('✓ every game has rules');
   }
   const P = G('portal'); const w = P.create(0, 0, undefined, { level: 5, seed: 77, wild: 29 }); assert.strictEqual(w.map.name, 'wild'); assert.strictEqual(P.view(w, 0).wild, 29); assert.strictEqual(save(w).wild, 29, 'wild rooms are kept too');
   for (const bad of [null, 5, {}, { level: 0, seed: 1, at: 1 }, { level: 2, seed: 'x', at: 1 }, { level: 9999, seed: 1, at: 1 }, { level: 2, seed: 1, at: 2e6 }]) assert.strictEqual(clean(bad, now), null);
-  console.log('✓ kept levels (same level until it is beaten, in all 12 games)');
+  console.log('✓ kept levels (same level until it is beaten, in all 13 games)');
 }
 
 // ---------- Fresh levels: the next one is never much like the last few

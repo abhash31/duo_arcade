@@ -41,6 +41,7 @@ const GAMES = {
   heist: require('./games/heist'),
   portal: require('./games/portal'),
   kitchen: require('./games/kitchen'),
+  detective: require('./games/detective'),
   npat: require('./games/npat'),
   drawtogether: require('./games/drawtogether'),
 };
