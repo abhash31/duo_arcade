@@ -103,7 +103,7 @@
     const X = (x) => x * u; const Y = (y) => (VIEW_H - (y - P.cam)) * u;
     const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(x), Y(y + h), w * u, h * u); };
     const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(X(x), Y(y + h), w * u, h * u, r * u); };
-    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
+    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px Figtree, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
 
     // Brick wall background
     const tint = (c) => M.shift(c, L.hue);
@@ -262,7 +262,7 @@
     },
     status(v, ctx) {
       if (v.over) return `Caught for good — you reached level ${v.level} together 🚔`;
-      return `You’re the <b style="color:${COLOR[ctx.you]}">${ctx.you ? 'blue' : 'pink'}</b> box — grab your keycard and get to the hatch together`;
+      return `You’re the <b style="color:var(--p${ctx.you})">${ctx.you ? 'blue' : 'pink'}</b> box — grab your keycard and get to the hatch together`;
     },
   };
 })();

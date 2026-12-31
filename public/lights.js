@@ -87,7 +87,7 @@
     const X = (x) => (x - P.cam.x) * u; const Y = (y) => (VIEW_H - (y - P.cam.y)) * u;
     const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(x), Y(y + h), w * u, h * u); };
     const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(X(x), Y(y + h), w * u, h * u, r * u); };
-    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
+    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px Figtree, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
     const seen = (x, w) => x + w > P.cam.x - 1 && x < P.cam.x + VIEW_W + 1;
 
     // The cave, fully lit
@@ -215,7 +215,7 @@
       const top = best(v);
       el.querySelector('.tw-stage').textContent = `Cave ${v.cave}`;
       el.querySelector('.tw-hearts').textContent = '❤️'.repeat(Math.max(0, v.hearts)) + '🖤'.repeat(v.maxHearts - Math.max(0, v.hearts));
-      el.querySelector('.lo-lamp').innerHTML = `🏮 <b style="color:${COLOR[v.lamp]}">${v.lamp === ctx.you ? 'You' : esc(ctx.oppName)}</b>`;
+      el.querySelector('.lo-lamp').innerHTML = `🏮 <b style="color:var(--p${v.lamp})">${v.lamp === ctx.you ? 'You' : esc(ctx.oppName)}</b>`;
       C.paintSkip(el, v.skip, ctx);
       const over = el.querySelector('.tw-over');
       over.hidden = !v.over;
@@ -224,7 +224,7 @@
     },
     status(v, ctx) {
       if (v.over) return `Out of hearts — you reached cave ${v.cave} together 🕯️`;
-      return `You’re the <b style="color:${COLOR[ctx.you]}">${ctx.you ? 'blue' : 'pink'}</b> box — share the lantern and reach the exit together`;
+      return `You’re the <b style="color:var(--p${ctx.you})">${ctx.you ? 'blue' : 'pink'}</b> box — share the lantern and reach the exit together`;
     },
   };
 })();

@@ -91,7 +91,7 @@
     const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(x), Y(y + h), w * u, h * u); };
     const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(X(x), Y(y + h), w * u, h * u, r * u); };
     const disc = (x, y, r, c) => { g.beginPath(); g.arc(X(x), Y(y), r * u, 0, 7); g.fillStyle = c; g.fill(); };
-    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
+    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px Figtree, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
     const seen = (x, w = 0) => x + w > P.cam.x - 1 && x < P.cam.x + VIEW_W + 1;
     const tint = (c) => M.shift(c, L.hue);
     const gap = me.x + SIZE / 2 - P.front;
@@ -184,7 +184,7 @@
     g.fillStyle = '#0b0f22aa'; g.beginPath(); g.roundRect(u * 0.4, u * 0.3, u * 13.2, u * 0.9, u * 0.45); g.fill();
     g.fillStyle = '#ffffff33'; g.fillRect(bar(0), y - u * 0.05, bar(full) - bar(0), u * 0.1); g.fillStyle = '#ff5c6e'; g.fillRect(bar(0), y - u * 0.05, bar(P.front) - bar(0), u * 0.1);
     const spot = (x, c, r) => { g.beginPath(); g.arc(bar(x), y, u * r, 0, 7); g.fillStyle = c; g.fill(); };
-    spot(mate.x, COLOR[ctx.opp], 0.2); spot(me.x, COLOR[ctx.you], 0.24); g.font = `${u * 0.55}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🚓', bar(P.front), y); g.fillText('🚐', bar(full) + u * 0.35, y);
+    spot(mate.x, COLOR[ctx.opp], 0.2); spot(me.x, COLOR[ctx.you], 0.24); g.font = `${u * 0.55}px Figtree, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🚓', bar(P.front), y); g.fillText('🚐', bar(full) + u * 0.35, y);
   }
 
   let running = false; let last = 0;
@@ -240,7 +240,7 @@
     },
     status(v, ctx) {
       if (v.over) return `Out of hearts — you reached level ${v.level} together 🚨`;
-      return `You’re the <b style="color:${COLOR[ctx.you]}">${ctx.you ? 'blue' : 'pink'}</b> box — outrun the police and get into the van together`;
+      return `You’re the <b style="color:var(--p${ctx.you})">${ctx.you ? 'blue' : 'pink'}</b> box — outrun the police and get into the van together`;
     },
   };
 })();

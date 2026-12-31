@@ -113,7 +113,7 @@
     const X = (x) => (x - P.cam.x) * u; const Y = (y) => (VIEW_H - (y - P.cam.y)) * u;
     const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(x), Y(y + h), w * u, h * u); };
     const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(X(x), Y(y + h), w * u, h * u, r * u); };
-    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
+    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px Figtree, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
     const seen = (x, w = 0) => x + w > P.cam.x - 1 && x < P.cam.x + VIEW_W + 1;
     const painting = (a, x, y, s) => { // framed, drawn from the museum's seed
       box(x, y, s, s * 0.8, '#d9a441'); const i = s * 0.09; const w = s - 2 * i; const h = s * 0.8 - 2 * i;
@@ -278,7 +278,7 @@
     },
     status(v, ctx) {
       if (v.over) return `Busted — you got away with ${v.loot.length} painting${v.loot.length === 1 ? '' : 's'} 🖼️`;
-      return `You’re the <b style="color:${COLOR[ctx.you]}">${ctx.you ? 'blue' : 'pink'}</b> thief — ${v.carrying ? 'carry the painting back to the van' : 'sneak to the painting together'}`;
+      return `You’re the <b style="color:var(--p${ctx.you})">${ctx.you ? 'blue' : 'pink'}</b> thief — ${v.carrying ? 'carry the painting back to the van' : 'sneak to the painting together'}`;
     },
   };
 })();

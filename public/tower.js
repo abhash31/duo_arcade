@@ -84,7 +84,7 @@
     const X = (x) => x * u; const Y = (y) => (H - (y - T.cam)) * u;
     const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(x), Y(y + h), w * u, h * u); };
     const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(X(x), Y(y + h), w * u, h * u, r * u); };
-    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
+    const text = (s, x, y, size, c) => { g.fillStyle = c; g.font = `800 ${size * u}px Figtree, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y)); };
 
     const sky = g.createLinearGradient(0, 0, 0, canvas.height);
     const up = T.cam / Math.max(1, L.H); const tint = (c) => E.shift(c, L.hue); // darker and starrier the higher you get
@@ -294,7 +294,7 @@
     },
     status(v, ctx) {
       if (v.over) return `Out of hearts — you reached stage ${v.stage} together 💫`;
-      return `You’re the <b style="color:${COLOR[ctx.you]}">${ctx.you ? 'blue' : 'pink'}</b> box — reach the star door together`;
+      return `You’re the <b style="color:var(--p${ctx.you})">${ctx.you ? 'blue' : 'pink'}</b> box — reach the star door together`;
     },
   };
 })();

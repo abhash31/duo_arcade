@@ -235,7 +235,7 @@
       const cards = list.filter((id) => mine.includes(id)).map((id) => {
         const g = config.games[id];
         return `<div class="game-card">
-          <button class="g-play" data-game="${id}"><span class="icon">${ICONS[id] || '🎮'}</span><span class="g-title">${esc(g.title)}</span><span class="g-blurb">${esc(g.blurb)}</span></button>
+          <button class="g-play" data-game="${id}"><span class="g-art">${window.ART[id] || ''}</span><span class="g-title">${esc(g.title)}</span><span class="g-blurb">${esc(g.blurb)}</span></button>
           <button class="rules-link" data-rules="${id}" aria-label="Rules for ${esc(g.title)}">📖</button></div>`;
       }).join('');
       return cards && `<h3 class="g-group">${title}</h3><div class="game-grid">${cards}</div>`;
@@ -255,6 +255,12 @@
     const rules = e.target.closest('[data-rules]'); const play = e.target.closest('[data-game]');
     if (rules) showRules(rules.dataset.rules);
     else if (play) startRoom(play.dataset.game);
+  });
+
+  $('lamp').addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme !== 'dark';
+    window.setTheme(dark);
+    localStorage.setItem('duo.theme', dark ? 'dark' : 'light');
   });
 
   let openList = [];
@@ -377,7 +383,7 @@
     document.body.classList.toggle('tw-mode', ['tower', 'prison', 'chase', 'lights', 'heist'].includes(st.game) && !!st.view); // full-screen layout on phones
     if (!st.view) {
       game.innerHTML = `<div class="waiting">
-        <div class="pulse">💌</div>
+        <div class="wait-art game-card"><div class="g-art">${window.ART[st.game] || ''}</div></div>
         <p>Waiting for your partner to join…</p>
         <button class="btn primary" id="inviteBtn">Send invite 💌</button>
         <p class="muted">or tell them the room code <b class="big-code">${st.code}</b></p>

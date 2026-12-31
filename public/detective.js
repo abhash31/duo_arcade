@@ -29,7 +29,7 @@
     const auto = (r, c) => { for (let k = 0; k < n; k++) if ((k !== c && at(r, k) === 2) || (k !== r && at(k, c) === 2)) return true; return false; };
     const box = (gr, r, c, m, soft, label) => `<td><button class="m${m} ${!m && soft ? 'auto' : ''}" data-grid="${gr}" data-row="${r}" data-col="${c}" aria-label="${esc(label)}: ${['empty', 'no', 'yes'][m]}">${m === 2 ? '✓' : m === 1 || soft ? '✗' : ''}</button></td>`;
     const known = v.who.findIndex((_, i) => v.notes[`t${i}0`] === 2);
-    return `<h3>${title}</h3><table class="dv-grid" lang="en"><tr><th></th>${thief ? '<th class="t"><i>🕵️</i>${esc(v.words.c)}?</th>' : ''}${cols.map((c) => `<th><i>${c.i}</i>${esc(c.n)}</th>`).join('')}</tr>
+    return `<h3>${title}</h3><table class="dv-grid" lang="en"><tr><th></th>${thief ? `<th class="t"><i>🕵️</i>${esc(v.words.c)}?</th>` : ''}${cols.map((c) => `<th><i>${c.i}</i>${esc(c.n)}</th>`).join('')}</tr>
       ${v.who.map((p, r) => `<tr><th>${p.face} ${esc(p.name)}</th>${thief ? box('t', r, 0, v.notes[`t${r}0`] || 0, cleared(v, r) || (known >= 0 && known !== r), `${p.name}, ${v.words.c}`).replace('<td>', '<td class="t">') : ''}${cols.map((c, k) => box(g, r, k, at(r, k), auto(r, k), `${p.name}, ${c.n}`)).join('')}</tr>`).join('')}</table>`;
   }
   function notesTab(v, ctx) {
