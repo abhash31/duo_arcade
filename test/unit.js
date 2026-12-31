@@ -551,30 +551,40 @@ console.log('✓ every game has rules');
 
 // ---------- Detective Duo: every case has exactly one answer, needs both players, and never leaks it
 {
-  const C = require('../games/detective-cases'); const { check } = require('./detective-solver'); const g = G('detective'); const settings = new Set(); const kinds = {}; let n = 0;
-  for (let k = 0; k < 132; k++) { // checked by trying every possible story (more: node test/detective-solver.js 100)
-    const level = 1 + (k % 11); const c = C.build(1 + Math.floor(Math.random() * 2 ** 31), level); const q = check(c); const tag = `case ${c.seed} level ${level}`; settings.add(c.id); n++;
-    assert(q.one, `${tag} has exactly one answer`); assert(Math.min(...q.alone) >= (c.who.length === 4 ? 2 : 3), `${tag} can't be solved alone`);
-    assert.strictEqual(c.who.length, level < 3 ? 4 : level < 7 ? 5 : 6); assert.strictEqual(c.lies.length, level < 10 ? 1 : 2);
+  const C = require('../games/detective-cases'); const { check } = require('./detective-solver'); const g = G('detective'); const settings = new Set(); const kinds = {}; let n = 0; let shown = 0;
+  for (let k = 0; k < 216; k++) { // checked by trying every possible story (more: node test/detective-solver.js 100)
+    const level = 1 + (k % 24); const c = C.build(1 + Math.floor(Math.random() * 2 ** 31), level); const q = check(c); const tag = `case ${c.seed} level ${level}`; settings.add(c.id); n++;
+    assert(q.one, `${tag} has exactly one answer`); assert(Math.min(...q.alone) >= (c.who.length < 5 ? 2 : 3), `${tag} can't be solved alone`);
+    assert.strictEqual(c.who.length, level < 3 ? 3 : level < 8 ? 4 : level < 15 ? 5 : 6); assert.strictEqual(c.lies.length, level < 20 ? 1 : 2);
+    if (level < 11) assert(c.puzzle.caught, `${tag}: the evidence catches the lie`); if (level < 3) assert(!c.puzzle.said.some((f) => f.neg) && c.puzzle.said.every((f, i) => f.a === i && f.k !== 'in'), `${tag}: everybody just says where they were or what they had`); if (c.giveaway.length) shown++; if (level < 11) assert(c.giveaway.length > 0 && c.giveaway.length <= (level < 6 ? 2 : level < 8 ? 3 : 4), `${tag}: the lie is easy enough to see`);
     assert(new Set(c.who.map((p) => p.name[0])).size === c.who.length && new Set([...c.places, ...c.items].map((p) => p.i)).size === 2 * c.who.length, `${tag}: names and pictures can be told apart`);
     assert(Math.max(...q.clues) <= 11, `${tag}: not too much to read`); assert(!/undefined|null|NaN/.test(JSON.stringify([c.hands, c.intro, c.lies])), tag); kinds[c.kind] = (kinds[c.kind] || 0) + 1;
-    const all = JSON.stringify([c.hands, c.intro, c.confession, c.words]); assert(!/[{][vc][}]/.test(all), `${tag}: every name filled in`);
-    if (c.kind === 'theft') assert(!c.victim && !/killer|attacker|murder/i.test(all)); else assert(!/thief|loot/i.test(all) && !c.who.some((p) => p.name === c.victim.name) && !c.places.some((p) => p.n === c.victim.found.n) && c.hands.some((h) => h.notes.name === 'Motives') && c.items.every((q) => q.how), `${tag}: ${all}`);
+    const all = JSON.stringify([c.hands, c.intro, c.confession, c.words]); assert(!/[{][a-zA-Z]+[}?]|undefined|null/.test(all + JSON.stringify(c.title) + JSON.stringify([c.ending, c.giveaway, c.items, c.places, c.who])), `${tag}: every name filled in`);
+    if (c.victim) assert(!c.who.some((p) => p.name === c.victim.name) && !c.places.some((p) => p.n === c.victim.found.n)); if (C.KINDS[c.kind].motive) assert(c.hands.some((h) => h.notes.name.en === 'Motives')); assert(c.kind === 'theft' || !/thief|\bchor\b/i.test(all), `${tag}: ${all}`);
   }
-  assert(kinds.murder > 20 && kinds.attempt > 10 && kinds.theft > 10, 'murders, attempted murders and thefts');
+  assert(Object.keys(C.KINDS).every((k) => kinds[k] > 1) && kinds.murder > 20, `all kinds of crime: ${JSON.stringify(kinds)}`); assert(shown > n * 0.5, `the end shows how the lie falls apart (${shown}/${n})`);
   assert(settings.size > 8, 'many different settings'); assert.strictEqual(JSON.stringify(C.build(77, 9)), JSON.stringify(C.build(77, 9)));
+  { // Every English text has its Hinglish twin
+    const HI = require('../games/detective-hinglish'); const E = require('../games/detective-crimes'); const St = require('../games/detective-stories');
+    const like = (a, b, at) => { if (Array.isArray(a)) { assert(Array.isArray(b) && a.length === b.length, at); a.forEach((x, i) => like(x, b[i], `${at}/${i}`)); } else if (a !== null) { assert(typeof b === 'string' && b.length > 1, at); const v = (t) => [...new Set([...t.matchAll(/[{]([ABpqtuv])[}]/g)].map((m) => m[1]))].sort().join(); if (/evidence|said/.test(at)) assert.strictEqual(v(b), v(a), `${at}: the same people, places and things`); } };
+    for (const k of Object.keys(E.EVIDENCE)) { const only = E.EVIDENCE[k].map((l) => l && l.map((q) => q[1])); like(only, HI.EVIDENCE[k], `evidence ${k}`); for (const l of E.EVIDENCE[k]) for (const [src] of l || []) assert(HI.SRC[src], src); } for (const k of Object.keys(E.SAID)) like(E.SAID[k], HI.SAID[k], `said ${k}`);
+    for (const q of St.SETTINGS) { const h = HI.SETTINGS[q.id]; like(q.victims, h.victims, q.id); like(q.loot, h.loot, q.id); assert(h.city && h.scene); for (const p of q.places) assert(HI.at(p.at), p.at); }
+    for (const t of [...St.TRAITS, St.MOTIVE]) like(t.v, HI.TRAITS[t.n][1], t.n); like(E.CARDS, HI.CARDS, 'cards');
+    for (const [k, q] of Object.entries(E.KINDS)) { const h = HI.KINDS[k]; for (const f of ['c', 'helper', 'title', 'head', 'where', 'what', 'ask', 'intro', 'end']) assert(h[f], `${k} ${f}`); for (const f of ['confess', 'goods', 'lab']) if (q[f]) like(q[f], h[f], `${k} ${f}`); for (const it of q.things) assert(HI.ITEMS[it.n] && (!it.how || HI.HOW[it.how]), it.n); }
+    assert.strictEqual(HI.RULES.length, g.rules.length + 1, 'all rules, and the one about keeping the level');
+  }
   // Server rules
   const s = g.create(0, 0); const go = (i, a, now = 60000) => g.act(s, i, { seed: s.seed, ...a }, now); const ans = s.map.answer; const pick = (i, a) => { for (const slot of ['who', 'place', 'item']) ok(go(i, { type: 'pick', slot, v: a[slot] })); };
   const [v0, v1] = [g.view(s, 0), g.view(s, 1)]; for (const v of [v0, v1]) assert(!/answer|truth|lied|puzzle|hands|confession/.test(Object.keys(v).join()) && v.result === null, 'the answer stays on the server');
-  assert(v0.clues.every((c) => !v1.clues.some((d) => d.text === c.text)), 'different clues'); assert.notStrictEqual(v0.about.name, v1.about.name);
+  assert(v0.clues.every((c) => !v1.clues.some((d) => d.text.en === c.text.en || d.text.hi === c.text.hi)), 'different clues'); assert.notStrictEqual(v0.about.name.en, v1.about.name.en);
   assert.strictEqual(typeof go(0, { type: 'sure', on: true }), 'string', 'pick first'); assert.strictEqual(typeof go(0, { type: 'pick', slot: 'toString', v: 0 }), 'string'); assert.strictEqual(typeof go(0, { type: 'pick', slot: 'who', v: 9 }), 'string'); assert.strictEqual(typeof go(0, { type: 'note', grid: 'p', row: 0, col: 9, v: 1 }), 'string');
   ok(go(0, { type: 'note', grid: 'p', row: 0, col: 1, v: 2 })); assert.strictEqual(g.view(s, 1).notes.p01, 2, 'one notebook'); ok(go(1, { type: 'note', grid: 'p', row: 0, col: 1, v: 0 })); assert.deepStrictEqual(s.notes, {});
-  const wrong = { ...ans, item: (ans.item + 1) % 4 }; pick(0, ans); pick(1, wrong); ok(go(0, { type: 'sure', on: true })); ok(go(1, { type: 'sure', on: true })); assert(s.hearts === 5 && s.event.type === 'differ', 'you have to agree');
+  const wrong = { ...ans, item: (ans.item + 1) % 3 }; pick(0, ans); pick(1, wrong); ok(go(0, { type: 'sure', on: true })); ok(go(1, { type: 'sure', on: true })); assert(s.hearts === 5 && s.event.type === 'differ', 'you have to agree');
   pick(0, wrong); ok(go(0, { type: 'sure', on: true })); assert.strictEqual(s.hearts, 5); ok(go(1, { type: 'sure', on: true })); assert(s.hearts === 4 && s.level === 1, 'wrong: a heart'); assert.deepStrictEqual(s.sure, [false, false]);
-  ok(go(0, { type: 'hint' })); assert(s.hearts === 3 && !s.map.truth[s.hints[0]].lied, 'a hint clears somebody innocent'); ok(go(0, { type: 'hint' })); ok(go(1, { type: 'hint' })); assert.strictEqual(typeof go(1, { type: 'hint' }), 'string'); assert.strictEqual(s.hearts, 1, 'the last heart is for the accusation'); assert.strictEqual(new Set(s.hints).size, 3);
+  ok(go(0, { type: 'hint' })); assert(s.hearts === 3 && !s.map.truth[s.hints[0]].lied, 'a hint clears somebody innocent'); ok(go(0, { type: 'hint' })); assert.strictEqual(typeof go(1, { type: 'hint' }), 'string', 'nobody left to clear'); s.hearts = 1; assert.strictEqual(typeof go(1, { type: 'hint' }), 'string'); assert.strictEqual(s.hearts, 1, 'the last heart is for the accusation'); assert.strictEqual(new Set(s.hints).size, 2);
   const old = s.seed; pick(0, ans); pick(1, ans); ok(go(0, { type: 'sure', on: true })); ok(go(1, { type: 'sure', on: true }, 200000)); assert(s.level === 2 && s.seed !== old, 'solved: the next case is ready');
   assert.strictEqual(g.view(s, 0).result.answer.who, ans.who); ok(g.act(s, 0, { type: 'read' })); assert(g.view(s, 0).result === null && g.view(s, 1).result && g.view(s, 0).waiting, 'each reads at their own pace'); assert(g.act(s, 0, { type: 'pick', slot: 'who', v: 0, seed: old }).quiet);
-  s.hearts = 1; const a2 = s.map.answer; const w2 = { ...a2, place: (a2.place + 1) % 4 }; pick(0, w2); pick(1, w2); ok(go(0, { type: 'sure', on: true })); ok(go(1, { type: 'sure', on: true })); assert(s.over && s.winner === 'draw');
+  s.hearts = 1; const a2 = s.map.answer; const w2 = { ...a2, place: (a2.place + 1) % 3 }; pick(0, w2); pick(1, w2); ok(go(0, { type: 'sure', on: true })); ok(go(1, { type: 'sure', on: true })); assert(s.over && s.winner === 'draw');
   console.log(`✓ detective duo (${n} random cases with one answer each, never solvable alone, notebook, hints, accusing, hearts)`);
 }
 

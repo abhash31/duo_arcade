@@ -279,7 +279,7 @@ async function act(s, action) {
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);
   ({ code } = await emit(a, 'room:create', { game: 'detective', name: 'Asha' }));
   await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
-  const secret = JSON.stringify(a.latest); assert(a.latest.view.clues.length > 3 && b.latest.view.clues.every((c) => !secret.includes(JSON.stringify(c.text))), 'clues are secret'); assert(!/"answer"|"truth"|"lied"/.test(secret));
+  const secret = JSON.stringify(a.latest); assert(a.latest.view.clues.length > 2 && b.latest.view.clues.every((c) => !secret.includes(JSON.stringify(c.text))), 'clues are secret'); assert(!/"answer"|"truth"|"lied"/.test(secret));
   await act(a, { type: 'note', grid: 'i', row: 1, col: 2, v: 1, seed: a.latest.view.seed }); assert.strictEqual(b.latest.view.notes.i12, 1);
   console.log('✓ detective duo (secret clues, shared notebook)');
 

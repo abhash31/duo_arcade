@@ -1,4 +1,4 @@
-// The Indian settings, people and things that Detective Duo mixes into random cases.
+// The Indian settings and people that Detective Duo mixes into random cases (the crimes and the clues: detective-crimes.js).
 // A place is [short name, where they were, icon]; everything else is plain text.
 const P = (...list) => list.map((q) => q.split('|')).map(([n, at, i]) => ({ n, at, i }));
 
@@ -51,10 +51,31 @@ const SETTINGS = [
     loot: ['the snake boat race cup', 'a temple elephant’s gold nettipattam', 'a chest of old black pepper', 'the Kathakali king’s crown'],
     places: P('upper deck|on the upper deck|🌞', 'galley|in the galley|🐟', 'engine room|in the engine room|⚙️', 'coir hut|in the coir hut|🧶', 'toddy shop|at the toddy shop|🥥', 'paddy field|by the paddy field|🌾', 'boat shed|in the snake boat shed|🚣', 'green room|in the Kathakali green room|🎭'),
     roles: ['boat captain', 'Kathakali dancer', 'ayurveda doctor', 'coir maker', 'rowing champion', 'fish curry cook', 'spice farmer', 'wildlife photographer', 'nurse on holiday'] },
+  { id: 'ghat', at: 'on the Ghats', victims: ['the owner of the oldest hotel on the river', 'a godman with three phones', 'a silk trader who cheated the weavers'], i: '🛕', title: 'the Ganga Aarti', city: 'the ghats of Varanasi', scene: 'The evening aarti had just begun and the bells were ringing',
+    loot: ['the temple’s gold kalash', 'a five-hundred-year-old manuscript', 'the sandalwood idol', 'the priest’s ruby ring'],
+    places: P('boat|on the rowing boat|🚣', 'silk shop|in the silk shop|🧵', 'steps|on the temple steps|🛕', 'lassi shop|in the lassi shop|🥛', 'akhada|in the wrestlers’ akhada|🤼', 'lodge|in the pilgrims’ lodge|🛏️', 'alley|in the narrow alley|🐄', 'flower stall|at the flower stall|🌼'),
+    roles: ['boatman', 'priest', 'silk weaver', 'lassi seller', 'wrestler', 'sitar teacher', 'foreign student', 'astrologer', 'flower seller'] },
+  { id: 'hospital', at: 'at the Hospital', victims: ['the hospital’s greedy owner', 'a surgeon with a terrible secret', 'a minister in a private room'], i: '🏥', title: 'the Night Shift', city: 'a big private hospital in Delhi', scene: 'The night shift had just taken over',
+    loot: ['the rare cancer medicine', 'the chief surgeon’s research', 'the charity money', 'a patient’s diamond ring'],
+    places: P('ward|in the ward|🛌', 'X-ray room|in the X-ray room|🩻', 'pharmacy|in the pharmacy|💊', 'morgue|in the morgue|🧊', 'canteen|in the canteen|🍽️', 'ambulance bay|in the ambulance bay|🚑', 'laundry|in the laundry|🧺', 'roof|on the roof|🌙'),
+    roles: ['head nurse', 'surgeon', 'ward boy', 'pharmacist', 'ambulance driver', 'junior doctor', 'health inspector', 'lab technician', 'visitor'] },
+  { id: 'snow', at: 'at the Snow Lodge', victims: ['the lodge owner who raised the rent', 'a famous mountaineer who lied about a summit', 'a rich guest who never paid'], i: '🏔️', title: 'the Snow Lodge', city: 'a snowed-in lodge above Manali', scene: 'Snow had closed the only road since noon',
+    loot: ['the monastery’s golden bell', 'a mountaineer’s gold medal', 'the snow leopard photographs', 'the lodge’s cash box'],
+    places: P('fireplace|by the fireplace|🔥', 'ski room|in the ski room|🎿', 'attic|in the attic|🕸️', 'hot spring|by the hot spring|♨️', 'cable car|in the cable car station|🚡', 'wood shed|in the wood shed|🪓', 'sun deck|on the sun deck|🔭', 'kitchen|in the kitchen|🍲'),
+    roles: ['ski teacher', 'lodge cook', 'mountain rescuer', 'honeymooner', 'monk', 'geologist', 'trek leader', 'shawl seller', 'army captain'] },
+  { id: 'tech', at: 'at the Tech Park', victims: ['a start-up founder who fired everybody by email', 'a hacker who knew too much', 'the investor with the final vote'], i: '💻', title: 'the Tech Park', city: 'a tech park in Bengaluru', scene: 'The countdown to the big launch had just begun',
+    loot: ['the only copy of the code', 'the launch prototype', 'a pen drive full of customer data', 'the founder’s crypto key'],
+    places: P('server room|in the server room|🖥️', 'pantry|in the pantry|☕', 'game room|in the game room|🎮', 'basement|in the basement parking|🅿️', 'board room|in the board room|📊', 'nap room|in the nap room|😴', 'terrace|on the terrace garden|🪴', 'reception|at the reception|🛎️'),
+    roles: ['programmer', 'HR manager', 'security guard', 'intern', 'investor', 'office cook', 'cab driver', 'designer', 'data scientist'] },
+  { id: 'diamond', at: 'at the Diamond Market', victims: ['the king of the diamond market', 'an insurance agent who asked too many questions', 'a dealer who sold glass as diamonds'], i: '💎', title: 'the Diamond Market', city: 'the diamond market in Surat', scene: 'The biggest stone of the year was about to be shown',
+    loot: ['the forty-carat Noor stone', 'a tray of pink diamonds', 'the master cutter’s notebook', 'the auction deposit'],
+    places: P('vault|in the vault|🔐', 'cutting room|in the cutting room|💎', 'weighing room|in the weighing room|⚖️', 'farsan shop|at the farsan shop|🥨', 'courier desk|at the courier desk|📮', 'prayer room|in the prayer room|🙏', 'lift|in the old lift|🛗', 'tea corner|at the tea corner|🍵'),
+    roles: ['diamond cutter', 'vault keeper', 'broker', 'courier', 'accountant', 'insurance agent', 'farsan seller', 'polisher', 'customs officer'] },
+  { id: 'news', at: 'at the News Channel', victims: ['the loudest anchor in the country', 'the owner of the channel', 'a reporter about to expose a scam'], i: '📺', title: 'the Breaking News', city: 'a TV news channel in Noida', scene: 'The election results were coming in live',
+    loot: ['the secret tape of a minister', 'the anchor’s award', 'the source’s real name', 'the envelope with the results'],
+    places: P('studio|in the studio|🎥', 'control room|in the control room|🎛️', 'make-up room|in the make-up room|💄', 'archive|in the tape archive|📼', 'OB van|in the broadcast van|🛰️', 'canteen|in the canteen|🍛', 'helipad|on the helipad|🚁', 'stairs|on the back stairs|🪜'),
+    roles: ['anchor', 'cameraman', 'news editor', 'make-up artist', 'politician', 'sound engineer', 'weather presenter', 'van driver', 'astrologer'] },
 ];
-
-const ITEMS = [['steel tiffin', '🍱'], ['dhol', '🥁'], ['umbrella', '☂️'], ['harmonium', '🪗'], ['matka', '🏺'], ['pressure cooker', '🍲'], ['suitcase', '🧳'], ['cricket kit bag', '🏏'], ['mithai box', '🍬'], ['backpack', '🎒'], ['laundry basket', '🧺'], ['guitar case', '🎸'], ['bedding roll', '🛏️'], ['flower basket', '💐'], ['toolbox', '🧰'], ['bucket', '🪣']]
-  .map(([n, i]) => ({ n, i }));
 
 const PEOPLE = {
   f: ['Aditi', 'Bhavna', 'Charu', 'Deepa', 'Esha', 'Farah', 'Gauri', 'Harleen', 'Ishita', 'Jaya', 'Kavya', 'Lakshmi', 'Meera', 'Nandini', 'Pooja', 'Rukhsar', 'Sushma', 'Tanvi', 'Usha', 'Vidya', 'Zoya'],
@@ -62,32 +83,28 @@ const PEOPLE = {
   faces: { f: ['👩🏽', '👵🏽', '👩🏽‍🦱', '👩🏾', '👩🏽‍🦳', '👧🏽'], m: ['👨🏽', '👴🏽', '🧔🏽', '👨🏾', '👨🏽‍🦱', '👨🏽‍🦳'] },
 };
 
-// Everything here could have been the weapon: [name, icon, what it did]
-const WEAPONS = [['belan', '🪵', 'hit'], ['iron tawa', '🍳', 'hit'], ['cricket bat', '🏏', 'hit'], ['walking stick', '🦯', 'hit'], ['brass lamp', '🪔', 'hit'], ['marble elephant', '🐘', 'hit'], ['dumbbell', '🏋️', 'hit'], ['hammer', '🔨', 'hit'], ['kitchen knife', '🔪', 'stabbed'], ['antique sword', '🗡️', 'stabbed'], ['tailor’s scissors', '✂️', 'stabbed'], ['silk dupatta', '🧣', 'strangled'], ['rope', '🪢', 'strangled'],
-  ['poisoned laddoo', '🟠', 'poisoned'], ['poisoned chai', '🫖', 'poisoned'], ['poisoned paan', '🌿', 'poisoned'], ['cobra basket', '🐍', 'poisoned'], ['old pistol', '🔫', 'shot']].map(([n, i, how]) => ({ n, i, how }));
-
-// Things you can find out about a person. Each has values: [in the notes, trace after a theft, trace after an attack].
-// {v} = the victim's name, {c} = thief / killer / attacker
+// Things you can find out about a person. Each has values: [in the notes, trace after a theft, trace where somebody was found, trace after any other crime].
+// {v} = the victim's name, {c} = thief / killer / kidnapper…
 const three = (list, f) => list.map(f);
 const TRAITS = [
-  { n: 'Clothes', i: '👕', v: three(['red', 'blue', 'yellow'], (c) => [`wears ${c}`, `A ${c} thread is caught on the broken lock.`, `A ${c} thread is caught in {v}’s watch strap.`]) },
-  { n: 'Shoes', i: '👣', v: three([['chappals', 'dusty chappal'], ['juttis', 'pointed jutti'], ['sneakers', 'muddy sneaker']], ([a, b]) => [`wears ${a}`, `There’s a ${b} print right where the loot was.`, `There’s a ${b} print right next to where {v} was found.`]) },
-  { n: 'Smell', i: '👃', v: three([['coconut oil', 'coconut hair oil'], ['sandalwood', 'sandalwood'], ['rose attar', 'rose attar']], ([a, b]) => [`smells of ${a}`, `The empty case smells of ${b}.`, `{v}’s shawl smells of ${b}. It isn’t {v}’s own.`]) },
-  { n: 'Snack', i: '😋', v: three([['drinking chai', 'a drop of chai'], ['eating a samosa', 'samosa crumbs'], ['chewing paan', 'a paan stain']], ([a, b]) => [`was ${a}`, `The thief left ${b} on the floor.`, `The {c} left ${b} next to {v}.`]) },
-  { n: 'Hands', i: '✋', v: three(['left', 'right'], (h) => [`is ${h}-handed`, `The knot on the rope was tied by a ${h}-handed person.`, `The threatening note in {v}’s pocket was written by a ${h}-handed person.`]) },
-  { n: 'Height', i: '📏', v: [['is tall', 'The loot was on a high shelf with no stool nearby: the thief is tall.', 'The fuse box is very high up, and somebody switched it off without a stool: the {c} is tall.'], ['is short', 'The thief squeezed through a tiny window: the thief is short.', 'The {c} got away through a tiny window: the {c} is short.']] },
+  { n: 'Clothes', i: '👕', v: three(['red', 'blue', 'yellow'], (c) => [`wears ${c}`, `A ${c} thread is caught on the broken lock.`, `A ${c} thread is caught in {v}’s watch strap.`, `A ${c} thread is caught on the fuse box. Somebody switched the lights off on purpose.`]) },
+  { n: 'Shoes', i: '👣', v: three([['chappals', 'dusty chappal'], ['juttis', 'pointed jutti'], ['sneakers', 'muddy sneaker']], ([a, b]) => [`wears ${a}`, `There’s a ${b} print right where the loot was.`, `There’s a ${b} print right next to where {v} was found.`, `The {c} left one clear footprint: a ${b} print.`]) },
+  { n: 'Smell', i: '👃', v: three([['coconut oil', 'coconut hair oil'], ['sandalwood', 'sandalwood'], ['rose attar', 'rose attar']], ([a, b]) => [`smells of ${a}`, `The empty case smells of ${b}.`, `{v}’s shawl smells of ${b}. It isn’t {v}’s own.`, `The {c} dropped a hanky. It smells of ${b}.`]) },
+  { n: 'Snack', i: '😋', v: three([['drinking chai', 'a drop of chai'], ['eating a samosa', 'samosa crumbs'], ['chewing paan', 'a paan stain']], ([a, b]) => [`was ${a}`, `The thief left ${b} on the floor.`, `The {c} left ${b} next to {v}.`, `The {c} left ${b} under the fuse box.`]) },
+  { n: 'Hands', i: '✋', v: three(['left', 'right'], (h) => [`is ${h}-handed`, `The lock was forced by a ${h}-handed person.`, `The threatening note in {v}’s pocket was written by a ${h}-handed person.`, `The {c} wrote a warning on the wall, with the ${h} hand.`]) },
+  { n: 'Height', i: '📏', v: [['is tall', 'The loot was on a high shelf with no stool nearby: the thief is tall.', ...Array(2).fill('The fuse box is very high up, and somebody switched it off without a stool: the {c} is tall.')], ['is short', 'The thief squeezed through a tiny window: the thief is short.', ...Array(2).fill('The {c} got away through a tiny window: the {c} is short.')]] },
+  { n: 'Habits', i: '🎵', v: three([['hums old film songs', 'humming an old film song'], ['jingles a bunch of keys', 'jingling a bunch of keys'], ['has a bad cough', 'coughing badly']], ([a, b]) => [a, ...Array(3).fill(`Somebody heard the {c} ${b} in the dark.`)]) },
+  { n: 'Fingers', i: '🖐️', v: three([['turmeric', 'a yellow turmeric'], ['ink', 'a blue ink'], ['engine grease', 'a black grease']], ([a, b]) => [`has ${a} on the fingers`, `There’s ${b} smudge on the empty case.`, `There’s ${b} smudge on {v}’s sleeve.`, `There’s ${b} smudge on the fuse box. Somebody switched the lights off on purpose.`]) },
 ];
-// Only for attacks. The last text is the confession at the end.
+// Only when somebody was the target. The last text is the confession at the end.
 const MOTIVE = { n: 'Motives', i: '💢', v: [
-  ['owed {v} a lot of money', 'A torn IOU was in {v}’s hand. This was about a debt.', 'I could never have paid it all back. Every month {v} wanted more.'],
+  ['owed {v} a lot of money', 'A torn IOU was lying on {v}’s table. This was about a debt.', 'I could never have paid it all back. Every month {v} wanted more.'],
   ['was being blackmailed by {v}', 'A page is ripped from {v}’s little book of secrets. This was about blackmail.', '{v} knew my secret, and made me pay for it for eleven years.'],
   ['would inherit from {v}', '{v}’s will was lying open on the table. This was about an inheritance.', 'It should have been mine long ago. And tomorrow {v} was going to change the will.'],
   ['was jealous of {v}', 'Somebody scratched {v}’s face out of every photo. This was about jealousy.', 'All my life it was {v} this and {v} that. Nobody ever clapped for me.'],
   ['was cheated by {v} in business', 'A contract with a forged signature was in {v}’s bag. This was about a crooked deal.', '{v} took my shop, my savings and my name, and then smiled at me tonight.'],
   ['loved the same person as {v}', 'Half a love letter was under {v}’s chair. This was about love.', 'We were going to run away together. Then came {v}, with a ring.'],
-].map(([note, trace, why]) => [note, trace, trace, why]) };
-const GREED = ['I only wanted to look at it. Then the lights went out, and my hands were faster than my head.', 'Do you know what they pay me here? Do you?', 'I would have got away with it, if you two didn’t talk so much.', 'It belonged to my grandmother before it was ever theirs!', 'I was going to put it back. Tomorrow. Maybe.', 'Fine. But admit it, the plan was brilliant.'];
+].map(([note, trace, why]) => [note, trace, trace, trace, why]) };
 
-const SOURCES = ['📹 CCTV', '📒 Watchman’s register', '🤳 A selfie', '👵🏽 The aunty next door', '☕ The chaiwala', '🧒🏽 A little boy', '📞 A phone call', '🧾 A receipt', '🐕 Sheru the dog', '📸 A family photo', '🛺 The auto driver', '📰 The newspaper boy'];
 
-module.exports = { SETTINGS, ITEMS, WEAPONS, PEOPLE, TRAITS, MOTIVE, GREED, SOURCES };
+module.exports = { SETTINGS, PEOPLE, TRAITS, MOTIVE };

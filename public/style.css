@@ -702,7 +702,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dv { position: relative; max-width: 620px; margin: 0 auto; min-height: 340px; }
 .dv-hud { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .dv-title { flex: 1 1 100%; font-size: 27px; }
-.dv-hearts { flex: 1; font-size: 14px; letter-spacing: 1px; }
+.dv-hearts { flex: 1; font-size: 14px; white-space: nowrap; }
 .dv-tabs { margin: 0;  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; position: sticky; top: 0; z-index: 3; padding: 6px 0; background: var(--bg); }
 .dv-tabs button { position: relative; min-height: 50px; padding: 4px 2px; border: 2px solid var(--oak); border-radius: 8px; background: var(--panel); cursor: pointer; font-size: 16px; line-height: 1.15; }
 .dv-tabs span { display: block; font: 400 18px/1.1 var(--display); letter-spacing: .03em; text-transform: uppercase; }
@@ -729,7 +729,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dv-clue small { display: block; color: var(--muted); font-size: 13px; margin-bottom: 2px; }
 .dv-clue.said { background: var(--panel); }
 .dv-clue.told { opacity: .55; }
-.dv-clue.told small::after { content: " · told ✓"; color: var(--good); }
+.dv-clue.told small::after { content: " · " attr(data-told) " ✓"; color: var(--good); }
 .dv-grid { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
 .dv-grid th { font: 400 13.5px/1 var(--display); letter-spacing: .01em; padding: 2px 0; vertical-align: bottom; overflow-wrap: anywhere; }
 .dv-grid tr > th:first-child { width: 19%; letter-spacing: 0; text-align: left; font: 600 12.5px/1.1 var(--ui); vertical-align: middle; overflow-wrap: normal; }
@@ -751,7 +751,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dv .tw-over { z-index: 4; border-radius: 14px; justify-content: flex-start; padding-top: 70px; }
 .dv-victim { display: flex; gap: 12px; align-items: center; margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #b24e3866; background: #d2634a26; line-height: 1.35; }
 .dv-victim i { font-style: normal; font-size: 34px; }
-.dv-victim.murder i { filter: grayscale(1); opacity: .8; }
+.dv-victim.dead i { filter: grayscale(1); opacity: .8; }
 .dv-victim small { display: block; color: var(--bad); font-size: 13px; }
 .dv-quote { margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--honey); background: var(--bg2); border-radius: 0 10px 10px 0; font-family: var(--face); line-height: 1.45; }
 .dv-quote small { display: block; margin-top: 4px; color: var(--muted); font-family: var(--ui); }

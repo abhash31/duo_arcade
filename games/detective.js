@@ -7,9 +7,10 @@ const SLOTS = { who: 'who', place: 'places', item: 'items' };
 const QUIET = { quiet: true };
 
 function newCase(s, now) {
-  let seed = s.keep ? s.keep.seed : 0; s.keep = null;
-  while (!seed || (s.recent.includes(Cases.settingOf(seed)) && Math.random() < 0.95)) seed = 1 + Math.floor(Math.random() * 2 ** 31); // not the same setting again soon
-  s.recent = [Cases.settingOf(seed), ...s.recent].slice(0, 5);
+  const kept = !!s.keep; let seed = kept ? s.keep.seed : 0; s.keep = null;
+  const again = (x) => { const q = Cases.about(x); return s.recent.slice(0, 5).some((o) => o.id === q.id) || s.recent.slice(0, 3).some((o) => o.kind === q.kind); }; // no setting or kind of crime again soon
+  for (let t = 0; !seed || (t < 60 && !kept && again(seed)); t++) seed = 1 + Math.floor(Math.random() * 2 ** 31);
+  s.recent = [Cases.about(seed), ...s.recent].slice(0, 5);
   s.seed = seed; s.map = Cases.build(seed, s.level);
   s.picks = [{}, {}]; s.sure = [false, false]; s.notes = {}; s.hints = []; s.skip = [false, false]; s.startedAt = now;
 }
@@ -20,22 +21,24 @@ const full = (p) => Object.keys(SLOTS).every((k) => Number.isInteger(p[k]));
 module.exports = {
   title: 'Detective Duo',
   blurb: 'A crime in the dark, and everyone’s a suspect. Each of you has half the clues.',
+  rulesHi: require('./detective-hinglish').RULES,
   noResign: true,
   coop: true,
   levels: true,
   rules: [
-    'You’re two detectives on the same case: a murder, an attempted murder or a theft during a power cut. Find out who did it, where, and with what weapon. In a theft: what the loot is hidden in.',
+    'You’re two detectives on the same case. Something terrible happened during a power cut: a murder, a kidnapping, a fire, a poisoned feast, a robbery… Find out who did it, where, and with what.',
     'Each of you gets different clues, and your partner can’t see yours. Tell each other everything! A call is best, the chat works too.',
     'While the lights were off, every suspect was in a different place, each with a different thing. So if one suspect was in the kitchen, no other suspect was.',
     '🤥 Everybody gives a statement. The culprit’s statement is a lie. Everybody else tells the truth.',
-    'All other clues are always true: CCTV, the watchman’s register, the aunty next door…',
-    '🔍 The culprit left two traces: a smell, a footprint, or after an attack a motive. You know one of them, but the notes that say who it fits are with your partner.',
-    'Good to try: “Suppose it was Meera. Then she lied, and all the others told the truth. Does that fit?” If something clashes, it wasn’t Meera.',
+    'All other clues are always true: CCTV, fingerprints, the doctor, the lab, the police dog…',
+    'Start here: whose story doesn’t match the evidence? If somebody says “I was in the kitchen”, and a clue shows that they weren’t, you’ve caught a liar.',
+    '🔍 The culprit left two traces: a footprint, a smell, a habit, or a motive. You know one of them, but the notes that say who it fits are with your partner.',
+    'In harder cases, try: “Suppose it was Meera. Then she lied, and all the others told the truth. Does that fit?” If something clashes, it wasn’t Meera.',
     '✏️ You share one notebook. Tap a box for ✗, again for ✓. A ✓ crosses out the rest of its row and column by itself.',
-    'Places are on a small map from left to right. “Next to” and “to the left of” are about that map.',
+    'Places are on a small map from left to right. “Next to” is about that map.',
     '⚖️ To accuse, you both pick the same person, place and thing, and both tap “We’re sure”.',
     `You share ${HEARTS} hearts. A wrong accusation costs one. So does a 💡 hint, which clears one innocent person. Solving a case wins one back.`,
-    'Every case is random, can always be solved by thinking, and can’t be solved alone. They get harder: more suspects, sneakier clues, and from level 10 the culprit has a helper who lies too.',
+    'Every case is random, can always be solved by thinking, and can’t be solved alone. The first ones are easy, with 3 suspects. Then they slowly get harder: more suspects, sneakier clues, and from case 20 the culprit has a helper who lies too.',
     'If you both tap 🔀, you get a different case.',
   ],
 
@@ -81,7 +84,7 @@ module.exports = {
           if (s.hearts <= 0) { s.over = true; s.winner = 'draw'; } // co-op: nobody wins or loses alone
           return null;
         }
-        s.result = { level: s.level, kind: c.kind, words: c.words, victim: c.victim, confession: c.confession, title: c.title, loot: c.loot, who: c.who, places: c.places, items: c.items, answer: c.answer, truth: c.truth, lies: c.lies, minutes: Math.max(1, Math.round((now - s.startedAt) / 60000)) };
+        s.result = { level: s.level, kind: c.kind, words: c.words, victim: c.victim, confession: c.confession, ending: c.ending, giveaway: c.giveaway, title: c.title, loot: c.loot, who: c.who, places: c.places, items: c.items, answer: c.answer, truth: c.truth, lies: c.lies, minutes: Math.max(1, Math.round((now - s.startedAt) / 60000)) };
         s.read = [false, false]; s.solved += 1; s.level += 1; s.hearts = Math.min(HEARTS, s.hearts + 1); happened(s, 'solved', idx);
         newCase(s, now);
         return null;

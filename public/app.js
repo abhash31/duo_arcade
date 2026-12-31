@@ -142,15 +142,18 @@
   function showRules(gameId) {
     const g = config.games[gameId];
     if (!g) return;
-    $('rulesTitle').textContent = `${ICONS[gameId] || ''} ${g.title} — how to play`;
-    $('rulesList').innerHTML = (g.rules || []).map((r) => `<li>${esc(r)}</li>`).join('');
-    $('rulesNote').textContent = g.coop ? 'You’re a team in this one: you win or lose together.' : '“Give up” hands the round to your partner. “Play again” starts a new round with the other player going first.';
+    const hi = !!g.rulesHi && localStorage.getItem('duo.lang') === 'hi';
+    $('rulesLang').hidden = !g.rulesHi; $('rulesLang').textContent = hi ? '🗣️ English' : '🗣️ Hinglish'; $('rulesLang').dataset.game = gameId;
+    $('rulesTitle').textContent = `${ICONS[gameId] || ''} ${g.title} — ${hi ? 'kaise khelein' : 'how to play'}`;
+    $('rulesList').innerHTML = ((hi ? g.rulesHi : g.rules) || []).map((r) => `<li>${esc(r)}</li>`).join('');
+    $('rulesNote').textContent = hi ? 'Is game mein tum dono ek team ho: saath jeetoge, saath haaroge.' : g.coop ? 'You’re a team in this one: you win or lose together.' : '“Give up” hands the round to your partner. “Play again” starts a new round with the other player going first.';
     $('rulesPlay').hidden = !!current;
     $('rulesPlay').dataset.play = gameId;
     $('rulesModal').hidden = false;
     $('rulesModal').querySelector('.modal-box').scrollTop = 0;
   }
   $('rulesPlay').addEventListener('click', (e) => { $('rulesModal').hidden = true; startRoom(e.currentTarget.dataset.play); });
+  $('rulesLang').addEventListener('click', (e) => { const id = e.currentTarget.dataset.game; window.setLang(localStorage.getItem('duo.lang') === 'hi' ? 'en' : 'hi'); showRules(id); });
   $('rulesClose').addEventListener('click', () => { $('rulesModal').hidden = true; });
   $('rulesModal').addEventListener('click', (e) => { if (e.target === $('rulesModal')) $('rulesModal').hidden = true; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('rulesModal').hidden = true; });
@@ -209,14 +212,15 @@
   }
   function levelButtons(st, box) { // out of hearts: the same level again, or right back to the first one
     const n = st.saved.level;
-    box.querySelector('.btn.primary').textContent = `Try level ${n} again ↻`;
+    const hi = st.game === 'detective' && localStorage.getItem('duo.lang') === 'hi';
+    box.querySelector('.btn.primary').textContent = hi ? `Case ${n} phir se try karo ↻` : `Try level ${n} again ↻`;
     let first = box.querySelector('.tw-first');
     if (!first) {
       first = document.createElement('button'); first.className = 'btn small tw-first'; first.textContent = 'Start over from level 1';
       first.addEventListener('click', () => { if (confirm('Go back to level 1? You will both lose the level you’re on.')) socket.emit('game:rematch', { first: true }); });
       box.append(first);
     }
-    first.hidden = n < 2;
+    first.textContent = hi ? 'Case 1 se shuru karo' : 'Start over from level 1'; first.hidden = n < 2;
   }
 
   function startRoom(game) {
