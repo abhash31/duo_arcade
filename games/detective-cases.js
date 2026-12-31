@@ -5,7 +5,7 @@
    from their own half of the clues. In the first cases the evidence also catches the thief's lie straight away. */
 const { random } = require('../public/tower-engine');
 const { SETTINGS, PEOPLE, TRAITS, MOTIVE } = require('./detective-stories');
-const { KINDS, CARDS, EVIDENCE, SAID } = require('./detective-crimes');
+const { KINDS, EVIDENCE, SAID } = require('./detective-crimes');
 const HI = require('./detective-hinglish');
 
 const bits = (m) => { let n = 0; while (m) { m &= m - 1; n++; } return n; };
@@ -211,7 +211,8 @@ function giveaway(q) {
 const names = Object.keys(KINDS); const weights = names.reduce((t, k) => t + KINDS[k].w, 0);
 const kindBy = (x) => { let t = x * weights; return names.find((k) => (t -= KINDS[k].w) < 0) || names[0]; };
 const about = (seed) => { const r = random(seed); const id = SETTINGS[r.int(SETTINGS.length)].id; return { id, kind: kindBy(r.next()) }; }; // a quick look, without building it
-const plural = /sunglasses|ghungroos|photographs|biscuits|diamonds$|passports/;
+const old = (face) => /👵|👴|🦳/u.test(face);
+const plural = /gifts from|ornaments|(wages|papers|dollars|cards|phones|laptop and phone)\b/;
 
 function build(seed, level = 1) {
   const r = random(seed); const S = SETTINGS[r.int(SETTINGS.length)]; const kind = kindBy(r.next()); const K = KINDS[kind]; const n = stepAt(level).n;
@@ -224,17 +225,19 @@ function build(seed, level = 1) {
   while (!q) { q = puzzle(r, level, K.motive ? take([MOTIVE, take(TRAITS, 1)[0]], 2) : take(TRAITS, 2), items.map((it) => it.how)); if (++tries > 4000) throw new Error(`no case for ${seed}/${level}`); }
   const roles = take(S.roles, n);
   const who = []; const faces = { f: [...PEOPLE.faces.f], m: [...PEOPLE.faces.m] };
-  while (who.length < n) { const g = r.pick(['f', 'm']); const name = r.pick(PEOPLE[g]); if (who.some((p) => p.name[0] === name[0])) continue; const role = roles[who.length]; who.push({ name, g, face: faces[g].splice(r.int(faces[g].length), 1)[0], role: { en: role, hi: HI.role(role) }, age: 19 + r.int(56) }); }
+  while (who.length < n) { const g = r.pick(['f', 'm']); const name = r.pick(PEOPLE[g]); if (who.some((p) => p.name[0] === name[0])) continue; const role = roles[who.length];
+    const young = /intern|student|junior|newly/.test(role); const fit = faces[g].filter((f) => (/retired|priest/.test(role) ? old(f) : !young || !old(f))); if (!fit.length) continue; const face = r.pick(fit); faces[g] = faces[g].filter((f) => f !== face); // picture, age and job belong together
+    who.push({ name, g, face, role: { en: role, hi: HI.role(role) }, age: young ? 21 + r.int(6) : /retired/.test(role) ? 61 + r.int(6) : old(face) ? 51 + r.int(8) : 27 + r.int(20) }); }
   const found = place(r.pick(S.places.filter((p) => !places.some((o) => o.n === p.n)))); let victim = null; const HS = HI.SETTINGS[S.id];
   while (K.victim && !victim) { const g = r.pick(['f', 'm']); const name = r.pick(PEOPLE[g]); const k = r.int(S.victims.length); if (!who.some((p) => p.name[0] === name[0])) victim = { name, g, face: r.pick(faces[g].length ? faces[g] : PEOPLE.faces[g]), about: K.guard ? { en: 'the guard on duty', hi: H.guard } : { en: S.victims[k], hi: HS.victims[k] }, label: { en: K.victim, hi: H.victim }, found }; }
 
   /* Both languages say the same thing, side by side: { en, hi }. {name} = a word from the list, and in Hinglish {A?tha/thi} = by A's gender. */
-  const cap = (t) => t.replace(/(^|[.?!] )([“(]?)(\p{Ll})/gu, (_, dot, q1, ch) => dot + q1 + ch.toUpperCase());
-  const lootAt = r.int((K.goods || S.loot).length); const loot = { en: (K.goods || S.loot)[lootAt], hi: (H.goods || HS.loot)[lootAt] }; const card = r.int(CARDS.length); const guests = 9 + r.int(30);
-  const did = who[q.thief]; const tool = items[q.has[q.thief]]; const spot = places[q.at[q.thief]]; const minutes = 5 + r.int(11);
+  const cap = (t) => t.replace(/(^|[.?!] )([“(]?)(?!iPhone)(\p{Ll})/gu, (_, dot, q1, ch) => dot + q1 + ch.toUpperCase());
+  const lootAt = r.int((K.goods || S.loot).length); const loot = { en: (K.goods || S.loot)[lootAt], hi: (H.goods || HS.loot)[lootAt] }; const guests = 4 + r.int(9);
+  const did = who[q.thief]; const tool = items[q.has[q.thief]]; const spot = places[q.at[q.thief]]; const minutes = 35 + 5 * r.int(6);
   const thing = (it) => it && { en: `${it.n.en} ${it.i}`, hi: `${it.n.hi} ${it.i}`, bent: `${HI.bend(it.hi)} ${it.i}`, g: it.hi.g }; const spotted = (p) => p && { en: `${p.at.en} ${p.i}`, hi: `${p.at.hi} ${p.i}` };
   const same = (t, g) => ({ en: t, hi: t, g }); const person = (p) => p && same(p.name, p.g); const how = HI.HOW[tool.how] || [''];
-  const known = { v: person(victim), about: victim && victim.about, c: { en: K.c, hi: H.c, bent: H.c.replace(/wala$/, 'wale') }, loot, Loot: { en: cap(loot.en), hi: loot.hi }, was: same(plural.test(loot.en) ? 'were' : 'was'), found: found.at, card: { en: CARDS[card], hi: HI.CARDS[card] }, num: same(String(guests)), at: same(S.at), title: { en: S.title, hi: S.at.replace(/^(at|on) (the )?/, '') }, how: same(tool.how), me: person(did) };
+  const known = { v: person(victim), about: victim && victim.about, c: { en: K.c, hi: H.c, bent: H.c.replace(/wala$/, 'wale') }, loot, Loot: { en: cap(loot.en), hi: loot.hi }, was: same(plural.test(loot.en) ? 'were' : 'was'), found: found.at, num: same(String(guests)), at: same(S.at), title: { en: S.title, hi: S.at.replace(/^(at|on) (the )?/, '') }, how: same(tool.how), me: person(did) };
   const fill = (en, hi, x = {}) => {
     const w = { ...known, ...x };
     return {
@@ -255,20 +258,22 @@ function build(seed, level = 1) {
     }
     const no = f.neg ? 1 : 0; const j = pick(EVIDENCE[f.k][no]); const [src, text] = EVIDENCE[f.k][no][j]; return { id: `e${e}`, src: { en: src, hi: HI.SRC[src] }, text: fill(text, HI.EVIDENCE[f.k][no][j], words(f)) };
   });
-  const trait = (t, v, k, x) => fill(t.k.v[v][k], HI.TRAITS[t.k.n][1][v][k], x);
+  // With motives, people of the same sort still each have their own story: own[i] = which one
+  const mixed = take([0, 1, 2, 3, 4], 5); const own = (t, i) => mixed[t.v.slice(0, i).filter((v) => v === t.v[i]).length];
+  const trait = (t, v, k, x, i) => { const [en, hi] = [t.k.v[v][k], HI.TRAITS[t.k.n][1][v][k]]; return Array.isArray(en) ? fill(en[own(t, i)], hi[own(t, i)], x) : fill(en, hi, x); };
   const traces = q.traits.map((t, x) => ({ id: `t${x}`, src: { en: '🔍 At the scene', hi: HI.SRC['🔍 At the scene'] }, text: trait(t, t.hit, K.traces) }));
   // Your notes about everybody go with your partner's trace, and the other way round. (They follow a name, so they start small.)
-  const small = (t) => ({ en: t.en[0].toLowerCase() + t.en.slice(1), hi: t.hi }); const notes = (t) => ({ name: { en: t.k.n, hi: HI.TRAITS[t.k.n][0] }, icon: t.k.i, list: t.v.map((v, i) => small(trait(t, v, 0, { n: person(who[i]) }))) });
+  const small = (t) => ({ en: t.en[0].toLowerCase() + t.en.slice(1), hi: t.hi }); const notes = (t) => ({ name: { en: t.k.n, hi: HI.TRAITS[t.k.n][0] }, icon: t.k.i, list: t.v.map((v, i) => small(trait(t, v, 0, { n: person(who[i]) }, i))) });
   const hands = [0, 1].map((p) => ({ clues: [traces[1 - p], ...q.half[p].sort((x, y) => x - y).map(statement), ...q.ev[p].map((k) => proof[k])], notes: notes(q.traits[p]) }));
   const why = q.traits.find((t) => t.k === MOTIVE); const last = why ? 0 : r.int(K.confess.length); const both = (k) => ({ en: K[k], hi: H[k] });
   const tale = { en: K.intro, hi: H.intro }; const ending = fill(K.end, H.end.replace('{done}', how[1] || ''), { t: thing(tool), p: spotted(spot) });
   return {
     seed, level, id: S.id, icon: S.i, kind, victim, title: fill(K.title, H.title), puzzle: q, tries,
-    words: { c: both('c'), helper: both('helper'), where: both('where'), what: both('what'), things: both('head'), ask: both('ask'), dead: !!K.dead },
-    intro: fill(`${S.scene} ${S.id === 'train' ? 'on' : 'at'} ${S.city}, when the power went out for ${minutes} minutes. When the lights came back, ${tale.en}`, `${HS.city}. ${HS.scene}, tabhi ${minutes} minute ke liye light chali gayi. Jab light aayi, ${tale.hi}`),
+    words: { c: both('c'), helper: both('helper'), where: both('where'), what: both('what'), things: both('head'), why: both('why'), ask: both('ask'), dead: !!K.dead },
+    intro: fill(`${S.scene} When the lights came back, ${tale.en}`, `${HS.scene} Jab light aayi, ${tale.hi}`, { m: same(String(minutes)) }),
     loot, who, places, items: items.map(({ hi, ...it }) => it), hands, answer: { who: q.thief, place: q.at[q.thief], item: q.has[q.thief] },
-    ending: { en: ending.en.replace(/(drugged|poisoned) with the \1/, 'given the $1'), hi: ending.hi }, giveaway: giveaway(q).map((c) => { const { src, text } = c.s !== undefined ? statement(c.s) : proof[c.e]; return { src, text }; }),
-    confession: why ? trait(why, why.hit, 4) : fill(K.confess[last], H.confess[last]),
+    ending, giveaway: giveaway(q).map((c) => { const { src, text } = c.s !== undefined ? statement(c.s) : proof[c.e]; return { src, text }; }),
+    confession: why ? trait(why, why.hit, 4, {}, q.thief) : fill(K.confess[last], H.confess[last]),
     truth: who.map((p, i) => ({ place: q.at[i], item: q.has[i], lied: i === q.thief || i === q.pal })), lies: [q.thief, ...(q.pal >= 0 ? [q.pal] : [])].map((i) => ({ who: i, text: spoken[i] })),
   };
 }

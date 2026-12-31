@@ -560,7 +560,7 @@ console.log('✓ every game has rules');
     assert(new Set(c.who.map((p) => p.name[0])).size === c.who.length && new Set([...c.places, ...c.items].map((p) => p.i)).size === 2 * c.who.length, `${tag}: names and pictures can be told apart`);
     assert(Math.max(...q.clues) <= 11, `${tag}: not too much to read`); assert(!/undefined|null|NaN/.test(JSON.stringify([c.hands, c.intro, c.lies])), tag); kinds[c.kind] = (kinds[c.kind] || 0) + 1;
     const all = JSON.stringify([c.hands, c.intro, c.confession, c.words]); assert(!/[{][a-zA-Z]+[}?]|undefined|null/.test(all + JSON.stringify(c.title) + JSON.stringify([c.ending, c.giveaway, c.items, c.places, c.who])), `${tag}: every name filled in`);
-    if (c.victim) assert(!c.who.some((p) => p.name === c.victim.name) && !c.places.some((p) => p.n === c.victim.found.n)); if (C.KINDS[c.kind].motive) assert(c.hands.some((h) => h.notes.name.en === 'Motives')); assert(c.kind === 'theft' || !/thief|\bchor\b/i.test(all), `${tag}: ${all}`);
+    if (c.victim) assert(!c.who.some((p) => p.name === c.victim.name) && !c.places.some((p) => p.n === c.victim.found.n)); if (C.KINDS[c.kind].motive) assert(c.hands.some((h) => h.notes.name.en === 'Motives' && new Set(h.notes.list.map((t) => t.en)).size === c.who.length), `${tag}: everybody has their own motive`); assert(c.kind === 'theft' || !/thief|\bchor\b/i.test(all), `${tag}: ${all}`);
   }
   assert(Object.keys(C.KINDS).every((k) => kinds[k] > 1) && kinds.murder > 20, `all kinds of crime: ${JSON.stringify(kinds)}`); assert(shown > n * 0.5, `the end shows how the lie falls apart (${shown}/${n})`);
   assert(settings.size > 8, 'many different settings'); assert.strictEqual(JSON.stringify(C.build(77, 9)), JSON.stringify(C.build(77, 9)));
@@ -568,9 +568,9 @@ console.log('✓ every game has rules');
     const HI = require('../games/detective-hinglish'); const E = require('../games/detective-crimes'); const St = require('../games/detective-stories');
     const like = (a, b, at) => { if (Array.isArray(a)) { assert(Array.isArray(b) && a.length === b.length, at); a.forEach((x, i) => like(x, b[i], `${at}/${i}`)); } else if (a !== null) { assert(typeof b === 'string' && b.length > 1, at); const v = (t) => [...new Set([...t.matchAll(/[{]([ABpqtuv])[}]/g)].map((m) => m[1]))].sort().join(); if (/evidence|said/.test(at)) assert.strictEqual(v(b), v(a), `${at}: the same people, places and things`); } };
     for (const k of Object.keys(E.EVIDENCE)) { const only = E.EVIDENCE[k].map((l) => l && l.map((q) => q[1])); like(only, HI.EVIDENCE[k], `evidence ${k}`); for (const l of E.EVIDENCE[k]) for (const [src] of l || []) assert(HI.SRC[src], src); } for (const k of Object.keys(E.SAID)) like(E.SAID[k], HI.SAID[k], `said ${k}`);
-    for (const q of St.SETTINGS) { const h = HI.SETTINGS[q.id]; like(q.victims, h.victims, q.id); like(q.loot, h.loot, q.id); assert(h.city && h.scene); for (const p of q.places) assert(HI.at(p.at), p.at); }
-    for (const t of [...St.TRAITS, St.MOTIVE]) like(t.v, HI.TRAITS[t.n][1], t.n); like(E.CARDS, HI.CARDS, 'cards');
-    for (const [k, q] of Object.entries(E.KINDS)) { const h = HI.KINDS[k]; for (const f of ['c', 'helper', 'title', 'head', 'where', 'what', 'ask', 'intro', 'end']) assert(h[f], `${k} ${f}`); for (const f of ['confess', 'goods', 'lab']) if (q[f]) like(q[f], h[f], `${k} ${f}`); for (const it of q.things) assert(HI.ITEMS[it.n] && (!it.how || HI.HOW[it.how]), it.n); }
+    for (const q of St.SETTINGS) { const h = HI.SETTINGS[q.id]; like(q.victims, h.victims, q.id); like(q.loot, h.loot, q.id); assert(/[{]m[}]/.test(h.scene) && /[{]m[}]/.test(q.scene)); for (const p of q.places) assert(HI.at(p.at), p.at); }
+    for (const t of [...St.TRAITS, St.MOTIVE]) like(t.v, HI.TRAITS[t.n][1], t.n);
+    for (const [k, q] of Object.entries(E.KINDS)) { const h = HI.KINDS[k]; for (const f of ['c', 'helper', 'title', 'head', 'why', 'where', 'what', 'ask', 'intro', 'end']) assert(h[f], `${k} ${f}`); for (const f of ['confess', 'goods', 'lab']) if (q[f]) like(q[f], h[f], `${k} ${f}`); for (const it of q.things) assert(HI.ITEMS[it.n] && (!it.how || HI.HOW[it.how]), it.n); }
     assert.strictEqual(HI.RULES.length, g.rules.length + 1, 'all rules, and the one about keeping the level');
   }
   // Server rules

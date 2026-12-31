@@ -17,7 +17,7 @@
       <p class="dv-ask">${esc(v.words.ask).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>
       ${v.liars > 1 ? `<p class="dv-warn">⚠️ ${T(`The ${esc(c)} had ${/^[aeiou]/.test(h.en) ? 'an' : 'a'} ${esc(h)}. Exactly <b>two</b> people are lying: the ${esc(c)} and the ${esc(h)}.`, `Mujrim ka ek saathi bhi tha. Poore <b>do</b> log jhooth bol rahe hain: ${esc(c)} aur uska ${esc(h)}.`)}</p>` : `<p class="dv-warn">🤥 ${T(`The ${esc(c)} lies. Everybody else tells the truth.`, `Sirf ${esc(c)} jhooth bol raha hai. Baaki sab sach bol rahe hain.`)}</p>`}
       <h3>${T('The map', 'Map')}</h3>${map(v)}
-      <h3>${esc(v.words.things)}</h3><div class="dv-things">${v.items.map((t) => `<span>${t.i} ${esc(t.n)}</span>`).join('')}</div>
+      <h3>${esc(v.words.things)}</h3><p class="muted small">${esc(v.words.why)}</p><div class="dv-things">${v.items.map((t) => `<span>${t.i} ${esc(t.n)}</span>`).join('')}</div>
       <h3>${T('The suspects', 'Suspects')}</h3><div class="dv-people">${v.who.map((p, i) => `<div class="${cleared(v, i) ? 'clear' : ''}"><i>${p.face}</i><span><b>${esc(p.name)}</b>, ${p.age} · ${esc(p.role)}<small>${v.about.icon} ${esc(v.about.list[i])}${cleared(v, i) ? T(' · 💡 innocent', ' · 💡 begunaah') : ''}</small></span></div>`).join('')}</div>
       <p class="muted small">${T(`Only you have these notes about ${esc(v.about.name).toLowerCase()}. ${esc(ctx.oppName)} has different ones.`, `Ye notes (${esc(v.about.name)}) sirf tumhare paas hain. ${esc(ctx.oppName)} ke paas alag notes hain.`)}</p>`;
   }
