@@ -233,7 +233,7 @@
     skip.textContent = votes[ctx.you] ? '🔀 1/2' : votes[ctx.opp] ? '🔀 1/2 — agree?' : '🔀';
     skip.classList.toggle('on', votes[ctx.opp] && !votes[ctx.you]);
   }
-  // Prison Break and Tied Together use the same three buttons (hold = JUMP is being held down).
+  // The other platformers use the same three buttons (hold = JUMP is being held down).
   // Bounce pads, air jets and conveyor belts look the same in every game.
   window.drawObstacles = (g, L, { X, Y, u }) => {
     const t = performance.now() / 1000;

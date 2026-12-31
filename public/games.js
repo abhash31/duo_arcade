@@ -375,70 +375,6 @@
 
   const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
 
-  // ------------------------------------------------------------ Checkers
-  let ckSel = null;
-  const checkers = {
-    render(el, v, ctx) {
-      if (ctx.fresh) ckSel = null;
-      if (v.chain) ckSel = v.chain;
-      if (!v.moves.some((m) => same(m.from, ckSel))) ckSel = null;
-      const flip = ctx.you === 1;
-      const idxs = [0, 1, 2, 3, 4, 5, 6, 7];
-      const order = flip ? [...idxs].reverse() : idxs;
-      const froms = new Set(v.moves.map((m) => `${m.from[0]},${m.from[1]}`));
-      const targets = new Map(v.moves.filter((m) => same(m.from, ckSel)).map((m) => [`${m.to[0]},${m.to[1]}`, m]));
-      let html = '<div class="ck-board">';
-      order.forEach((r) => order.forEach((c) => {
-        const p = v.board[r][c];
-        const key = `${r},${c}`;
-        const cls = ['sq', (r + c) % 2 ? 'dark' : 'light',
-          v.last && (same(v.last.from, [r, c]) || same(v.last.to, [r, c])) ? 'last' : '',
-          same(ckSel, [r, c]) ? 'sel' : '', targets.has(key) ? 'target' : '', froms.has(key) ? 'mine' : ''].join(' ');
-        html += `<button class="${cls}" data-r="${r}" data-c="${c}">${p ? `<span class="ck p${p.p}">${p.k ? '👑' : ''}</span>` : ''}</button>`;
-      }));
-      el.innerHTML = `${html}</div>`;
-      el.querySelectorAll('.sq').forEach((b) => b.addEventListener('click', () => {
-        const sqr = [+b.dataset.r, +b.dataset.c];
-        const t = targets.get(`${sqr[0]},${sqr[1]}`);
-        if (t) { ctx.act({ from: t.from, to: t.to }); return; }
-        if (v.chain) return;
-        ckSel = froms.has(`${sqr[0]},${sqr[1]}`) && !same(ckSel, sqr) ? sqr : null;
-        this.render(el, v, { ...ctx, fresh: false });
-      }));
-    },
-    status(v, ctx) {
-      const tally = ` · pieces: you ${v.count[ctx.you]}, ${name(ctx, ctx.opp)} ${v.count[ctx.opp]}`;
-      if (v.over) return overText(v, ctx);
-      if (v.turn !== ctx.you) return `Waiting for ${name(ctx, ctx.opp)}…${tally}`;
-      if (v.chain) return '<b class="your-turn">Keep jumping!</b> Your piece must capture again';
-      const must = v.moves.some((m) => m.capture) ? ' — <b class="warn">you must capture</b>' : '';
-      return `<b class="your-turn">Your turn</b> <span class="disc p${ctx.you}"></span>${must}${tally}`;
-    },
-  };
-
-  // ------------------------------------------------------------ Reversi
-  const reversi = {
-    render(el, v, ctx) {
-      const moves = new Set(v.moves.map(([r, c]) => `${r},${c}`));
-      const flipped = new Set(v.flipped.map(([r, c]) => `${r},${c}`));
-      let html = '<div class="rv-board">';
-      for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-        const p = v.board[r][c];
-        const key = `${r},${c}`;
-        html += `<button class="rv-cell ${moves.has(key) ? 'valid' : ''}" data-r="${r}" data-c="${c}" ${moves.has(key) ? '' : 'disabled'}>
-          ${p !== null ? `<span class="rv-disc p${p} ${flipped.has(key) ? 'flip' : ''} ${same(v.last, [r, c]) ? 'last' : ''}"></span>` : ''}</button>`;
-      }
-      el.innerHTML = `${html}</div>`;
-      el.querySelectorAll('.rv-cell.valid').forEach((b) => b.addEventListener('click', () => ctx.act({ r: +b.dataset.r, c: +b.dataset.c })));
-    },
-    status(v, ctx) {
-      const tally = ` · <span class="disc p${ctx.you}"></span> ${v.count[ctx.you]} vs <span class="disc p${ctx.opp}"></span> ${v.count[ctx.opp]}`;
-      if (v.over) return overText(v, ctx, tally);
-      const passed = v.passed === null ? '' : v.passed === ctx.you ? 'You had no move — skipped. ' : `${name(ctx, ctx.opp)} had no move — skipped. `;
-      return passed + (v.turn === ctx.you ? '<b class="your-turn">Your turn</b>' : `Waiting for ${name(ctx, ctx.opp)}…`) + tally;
-    },
-  };
-
   // ------------------------------------------------------------ Dots & Boxes
   const dots = {
     render(el, v, ctx) {
@@ -491,36 +427,6 @@
       const missed = v.pending.length ? 'No match! ' : '';
       if (v.turn !== ctx.you) return `${missed}Waiting for ${name(ctx, ctx.opp)}…${tally}`;
       return `${missed}<b class="your-turn">Your turn</b> — flip ${v.flipped.length ? 'one more' : 'two cards'}${tally}`;
-    },
-  };
-
-  // ------------------------------------------------------------ Five in a Row
-  let gmSpot = null; // on phones: where your stone would go. The squares are small, so you confirm first.
-  const gomoku = {
-    render(el, v, ctx) {
-      const careful = window.matchMedia('(max-width: 899px), (pointer: coarse)').matches;
-      const N = v.board.length;
-      const canPlay = !v.over && v.turn === ctx.you;
-      const win = new Set((v.line || []).map(([r, c]) => `${r},${c}`));
-      if (!canPlay || (gmSpot && v.board[gmSpot[0]][gmSpot[1]] !== null)) gmSpot = null;
-      let html = `<div class="gm-board" style="--N:${N}">`;
-      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-        const p = v.board[r][c];
-        html += `<button class="gm-pt" data-r="${r}" data-c="${c}" ${canPlay && p === null ? '' : 'disabled'}>${p === null ? (same(gmSpot, [r, c]) ? `<span class="gm-stone ghost p${ctx.you}"></span>` : '')
-          : `<span class="gm-stone p${p} ${same(v.last, [r, c]) ? 'last' : ''} ${win.has(`${r},${c}`) ? 'win' : ''}"></span>`}</button>`;
-      }
-      const place = () => { const [r, c] = gmSpot; gmSpot = null; ctx.act({ r, c }); };
-      el.innerHTML = `${html}</div>${careful && canPlay ? `<div class="gm-ok"><button class="btn primary" ${gmSpot ? '' : 'disabled'}>${gmSpot ? 'Place it here ✓' : 'Tap a spot on the board'}</button></div>` : ''}`;
-      el.querySelector('.gm-ok button')?.addEventListener('click', place);
-      el.querySelectorAll('.gm-pt:not(:disabled)').forEach((b) => b.addEventListener('click', () => {
-        const spot = [+b.dataset.r, +b.dataset.c]; const again = same(gmSpot, spot);
-        gmSpot = spot;
-        if (!careful || again) place(); else this.render(el, v, ctx);
-      }));
-    },
-    status(v, ctx) {
-      if (v.over) return overText(v, ctx);
-      return turnText(v, ctx, `place a <span class="disc p${ctx.you}"></span>`);
     },
   };
 
@@ -1176,42 +1082,6 @@
   };
   const ACAT = ['Bollywood movie', 'Hollywood movie', 'Song', 'Place', 'Food', 'Person', 'Anything'];
 
-  // ------------------------------------------------------------ Lucky 50
-  const pig = {
-    render(el, v, ctx) {
-      const myTurn = !v.over && v.turn === ctx.you;
-      const bar = (p) => `<div class="pg-bar"><span class="pg-name">${p === ctx.you ? 'You' : name(ctx, p)}</span>
-        <div class="pg-track"><div class="pg-fill p${p}" style="width:${Math.min(100, (v.scores[p] / v.target) * 100)}%"></div>
-        ${v.turn === p && v.pot ? `<div class="pg-pot" style="left:${Math.min(100, (v.scores[p] / v.target) * 100)}%;width:${Math.min(100 - (v.scores[p] / v.target) * 100, (v.pot / v.target) * 100)}%"></div>` : ''}</div>
-        <b>${v.scores[p]}</b></div>`;
-      const L = v.last;
-      let msg = '';
-      if (L) {
-        const who = L.by === ctx.you ? 'You' : name(ctx, L.by);
-        msg = L.bust ? `💥 ${who} rolled a 1 and lost ${L.lost} point${L.lost === 1 ? '' : 's'}!` : L.banked ? `🏦 ${who} banked ${L.banked}.` : `${who} rolled ${L.roll}.`;
-      }
-      el.innerHTML = `<div class="pg">
-        ${bar(ctx.you)}${bar(ctx.opp)}
-        <div class="pg-mid">
-          <div class="sl-die ${L && L.bust ? 'bust' : ''}" data-k="${L ? JSON.stringify(L) + v.rolls.length : ''}">${L && L.roll ? DICE[L.roll] : '🎲'}</div>
-          <div class="pg-pot-num">Turn total: <b>${v.pot}</b>${v.rolls.length ? `<span class="muted small"> (${v.rolls.join(' + ')})</span>` : ''}</div>
-          <p class="muted">${msg}</p>
-          <div class="row center">
-            <button class="btn primary" data-roll ${myTurn ? '' : 'disabled'}>Roll 🎲</button>
-            <button class="btn" data-bank ${myTurn && v.pot ? '' : 'disabled'}>Bank ${v.pot ? `+${v.pot}` : ''} 🏦</button>
-          </div>
-        </div></div>`;
-      const die = el.querySelector('.sl-die');
-      if (pig.lastK !== die.dataset.k) { pig.lastK = die.dataset.k; die.classList.add('spin'); }
-      el.querySelector('[data-roll]').addEventListener('click', () => ctx.act({ type: 'roll' }));
-      el.querySelector('[data-bank]').addEventListener('click', () => ctx.act({ type: 'bank' }));
-    },
-    status(v, ctx) {
-      if (v.over) return overText(v, ctx);
-      return v.turn === ctx.you ? `<b class="your-turn">Your turn</b> — roll or bank? (first to ${v.target})` : `${name(ctx, ctx.opp)} is pushing their luck…`;
-    },
-  };
-
   // ------------------------------------------------------------ Quick Draw
   const qd = { round: null, goAt: 0, timer: null, tapped: false };
   const quickdraw = {
@@ -1439,8 +1309,8 @@
 
   window.GAME_UI = {
     npat, drawtogether,
-    ludo, emoji, pig, quickdraw,
+    ludo, emoji, quickdraw,
     wordladder, wordduel, scramble, doodle, rps, snakes,
-    connect4, tictactoe, colorclash, bollywood, battleship, checkers, reversi, dots, memory, gomoku,
+    connect4, tictactoe, colorclash, bollywood, battleship, dots, memory,
   };
 })();

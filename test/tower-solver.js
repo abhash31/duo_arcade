@@ -47,10 +47,9 @@ function hops(L, who, from, env) {
 
 /* opts (used by Prison Break):
    always  ids that count as active all the time     deadly(p, who, active)  extra ways to be caught
-   worlds  [level as box 0 sees it, as box 1 sees it]
    respawn false = no 'back to the start alone' rule  cards / syncs are read from the level itself */
 function solve(L, opts = {}) {
-  const seenBy = (who) => (opts.worlds ? opts.worlds[who] : L); // Two Worlds: each box has its own version of the level
+  const seenBy = (who) => L;
   const cards = L.cards || []; const syncs = L.syncs || [];
   const ids = [...new Set([...L.plates, ...L.buttons].map((p) => p.id))];
   // Places that matter: starts, plates, switches, boost spots, each floor's entry and the door.

@@ -14,11 +14,8 @@ const GAMES = {
   colorclash: require('./games/colorclash'),
   bollywood: require('./games/bollywood'),
   battleship: require('./games/battleship'),
-  checkers: require('./games/checkers'),
-  reversi: require('./games/reversi'),
   dots: require('./games/dots'),
   memory: require('./games/memory'),
-  gomoku: require('./games/gomoku'),
   wordduel: require('./games/wordduel'),
   scramble: require('./games/scramble'),
   doodle: require('./games/doodle'),
@@ -27,20 +24,12 @@ const GAMES = {
   wordladder: require('./games/wordladder'),
   ludo: require('./games/ludo'),
   emoji: require('./games/emoji'),
-  pig: require('./games/pig'),
   quickdraw: require('./games/quickdraw'),
   tower: require('./games/tower'),
   prison: require('./games/prison'),
-  tied: require('./games/tied'),
   chase: require('./games/chase'),
-  maze: require('./games/maze'),
-  squad: require('./games/squad'),
   lights: require('./games/lights'),
-  flood: require('./games/flood'),
-  worlds: require('./games/worlds'),
   heist: require('./games/heist'),
-  portal: require('./games/portal'),
-  kitchen: require('./games/kitchen'),
   detective: require('./games/detective'),
   npat: require('./games/npat'),
   drawtogether: require('./games/drawtogether'),
@@ -368,16 +357,6 @@ setInterval(() => {
     } catch (e) { console.error(e); }
   }
 }, 500).unref();
-
-// Games with something that moves by itself (Monster Maze) tell both players about it as it happens.
-setInterval(() => {
-  const now = Date.now();
-  for (const room of rooms.values()) {
-    const game = GAMES[room.game];
-    if (!game.beat || !room.state || room.players.length < 2) continue;
-    try { const news = game.beat(room.state, now); if (news) io.to(room.code).emit('game:live', news); if (game.changed && game.changed(room.state, now)) sendState(room); } catch (e) { console.error(e); }
-  }
-}, 60).unref();
 
 setInterval(() => {
   const now = Date.now();

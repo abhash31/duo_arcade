@@ -126,18 +126,14 @@ async function act(s, action) {
 
   // ---- New games start and accept a move over the wire; Give up works everywhere
   const firstMove = {
-    checkers: (v) => ({ from: v.moves[0].from, to: v.moves[0].to }),
-    reversi: (v) => ({ r: v.moves[0][0], c: v.moves[0][1] }),
     dots: () => ({ kind: 'h', r: 0, c: 0 }),
     memory: () => ({ i: 0 }),
-    gomoku: () => ({ r: 7, c: 7 }),
     wordduel: () => ({ word: 'HELLO' }),
     doodle: (v) => ({ type: 'choose', word: v.options[0] }),
     rps: () => ({ pick: 'rock' }),
     snakes: () => ({ type: 'roll' }),
     ludo: () => ({ type: 'roll' }),
     emoji: () => ({ type: 'set', answer: 'Sholay', clue: '🔥🐎', cat: 'Bollywood movie' }),
-    pig: () => ({ type: 'roll' }),
     quickdraw: () => ({ early: true }),
     npat: () => ({ type: 'done', answers: ['Asha', 'Agra', 'Ant', 'Apple'] }),
     drawtogether: () => ({ type: 'stroke', pts: [[0.1, 0.1], [0.3, 0.4]], color: '#e5484d', size: 0.014 }),
@@ -225,19 +221,6 @@ async function act(s, action) {
   assert.strictEqual(a.latest.view.chances, 4); assert.strictEqual(a.latest.view.attempt, run.attempt + 1);
   console.log('✓ prison break (live positions, lockdown)');
 
-  // ---- Tied Together: positions reach the partner, both at a flag = saved
-  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
-  ({ code } = await emit(a, 'room:create', { game: 'tied', name: 'Asha' }));
-  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
-  const rope = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
-  liveGot = null;
-  a.emit('game:live', { p: [5, 1, 1], ...rope }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [5, 1, 1], 'position relayed');
-  await act(a, { type: 'key', ...rope }); assert.deepStrictEqual(b.latest.view.keys, [a.latest.you === 0, a.latest.you === 1]); await act(b, { type: 'key', ...rope });
-  await act(a, { type: 'flag', i: 1, ...rope }); assert.strictEqual(b.latest.view.room, 0);
-  await act(b, { type: 'flag', i: 1, ...rope }); assert.strictEqual(a.latest.view.room, 1);
-  console.log('✓ tied together (live positions, keys, flag saved)');
-
   // ---- Rooftop Run: positions reach the partner, a flag needs both, being caught sends both back
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);
   ({ code } = await emit(a, 'room:create', { game: 'chase', name: 'Asha' }));
@@ -249,27 +232,6 @@ async function act(s, action) {
   await act(a, { type: 'flag', i: 1, ...flee }); await act(b, { type: 'flag', i: 1, ...flee }); assert.strictEqual(a.latest.view.room, 1);
   await act(b, { type: 'caught', how: 'police', ...flee }); assert.strictEqual(a.latest.view.hearts, 4); assert.strictEqual(a.latest.view.attempt, flee.attempt + 1);
   console.log('✓ rooftop run (live positions, flag, caught)');
-
-  // ---- Monster Maze: positions reach the partner, and both hear the same steps of the monster
-  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
-  ({ code } = await emit(a, 'room:create', { game: 'maze', name: 'Asha' }));
-  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
-  const mz = { seed: a.latest.view.seed }; const steps = [[], []]; liveGot = null; const hear = [a, b].map((c, i) => { const f = (d) => { if (d.m) steps[i].push(...d.m); }; c.on('game:live', f); return f; });
-  a.emit('game:live', { p: [5, 1, 5], ...mz }); await wait(80); assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [5, 1, 5], 'position relayed');
-  for (let k = 0; k < 70; k++) { for (const c of [a, b]) c.emit('game:live', { p: [5, 1, 1], ...mz }); await wait(100); }
-  assert(steps[0].length > 1, 'the monster wakes up and walks'); assert.deepStrictEqual(steps[0], steps[1], 'the same for both'); [a, b].forEach((c, i) => c.off('game:live', hear[i]));
-  await act(b, { type: 'caught', ...mz }); assert.strictEqual(a.latest.view.hearts, 4);
-  console.log('✓ monster maze (live positions, the monster walks the same way for both)');
-
-  // ---- Jungle Squad: positions, waves and hits reach both players
-  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
-  ({ code } = await emit(a, 'room:create', { game: 'squad', name: 'Asha' }));
-  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
-  { const v = a.latest.view; const tag = { seed: v.seed, attempt: v.attempt }; const r = require('../public/squad-engine').build(v.seed, v.level).rooms[0]; const heard = [[], []]; const on = [a, b].map((q, i) => (d) => heard[i].push(d)); a.on('game:live', on[0]); b.on('game:live', on[1]);
-    for (let k = 0; k < 6; k++) { a.emit('game:live', { p: [r.ax + 1, r.ay, 5], n: [k * 60], ...tag }); b.emit('game:live', { p: [r.ax + 2, r.ay, 1], n: [k * 60], ...tag }); await wait(60); }
-    assert(heard[1].some((d) => d.p && d.p[2] === 5), 'position and firing relayed'); assert.strictEqual(a.latest.view.wave, 0, 'the fight starts'); const f = heard.map((h) => h.filter((d) => d.f).flatMap((d) => d.f)); assert(f[0].length && JSON.stringify(f[0]) === JSON.stringify(f[1]), 'both hear the same about the robots');
-    await act(a, { type: 'hurt', ...tag }); assert.deepStrictEqual(b.latest.view.health, [2, 3]); a.off('game:live', on[0]); b.off('game:live', on[1]); }
-  console.log('✓ jungle squad (live positions, the same robots for both, health)');
 
   // ---- Lights Out: positions and the lantern reach the partner
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);
@@ -283,44 +245,23 @@ async function act(s, action) {
   assert.strictEqual(a.latest.view.lamp, 1); assert.strictEqual(b.latest.view.lamp, 1);
   console.log('✓ lights out (live positions, lantern hand-over)');
 
-  // ---- Flood Escape: positions reach the partner, drowning resets the water for both
-  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
-  ({ code } = await emit(a, 'room:create', { game: 'flood', name: 'Asha' }));
-  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
-  const dive = { seed: a.latest.view.seed, attempt: a.latest.view.attempt };
-  liveGot = null;
-  a.emit('game:live', { p: [2, 1, 1], ...dive }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [2, 1, 1], 'position relayed');
-  await act(b, { type: 'drown', ...dive });
-  assert.strictEqual(a.latest.view.hearts, 4); assert(a.latest.view.elapsed < 200, 'water starts over');
-  console.log('✓ flood escape (live positions, water reset)');
-
   // ---- A level stays until it's beaten: out of hearts, leaving, and a server that has forgotten everything
+  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
+  ({ code } = await emit(a, 'room:create', { game: 'chase', name: 'Asha' }));
+  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
   const same = (why, L) => assert.deepStrictEqual([a.latest.view.level, a.latest.view.seed, b.latest.view.seed, a.latest.view.hearts], [L.level, L.seed, L.seed, 5], why);
-  const beat = async () => { for (const p of [a, b]) await act(p, { type: 'exit', on: true, seed: a.latest.view.seed, attempt: a.latest.view.attempt }); };
-  const lose = async () => { for (let i = 0; i < 9 && !a.latest.view.over; i++) await act(b, { type: 'drown', seed: a.latest.view.seed, attempt: a.latest.view.attempt }); assert(a.latest.view.over); };
+  const beat = async () => { for (const p of [a, b]) await act(p, { type: 'van', on: true, seed: a.latest.view.seed, attempt: a.latest.view.attempt }); };
+  const lose = async () => { for (let i = 0; i < 9 && !a.latest.view.over; i++) await act(b, { type: 'caught', how: 'police', seed: a.latest.view.seed, attempt: a.latest.view.attempt }); assert(a.latest.view.over); };
   await beat(); assert.strictEqual(a.latest.view.level, 2, 'beaten: on to the next one');
-  const L2 = { level: 2, seed: a.latest.view.seed }; const memory = { flood: a.latest.saved }; assert.strictEqual(memory.flood.seed, L2.seed); assert.deepStrictEqual(a.latest.saved, b.latest.saved, 'both phones remember the same level');
+  const L2 = { level: 2, seed: a.latest.view.seed }; const memory = { chase: a.latest.saved }; assert.strictEqual(memory.chase.seed, L2.seed); assert.deepStrictEqual(a.latest.saved, b.latest.saved, 'both phones remember the same level');
   await lose(); a.emit('game:rematch'); await wait(80); same('out of hearts: the same level again', L2);
   b.emit('room:leave'); await wait(80); await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80); same('partner left and came back', L2);
-  for (const [who, mine, theirs] of [['host', memory, undefined], ['guest', undefined, memory], ['the latest of two', { flood: { level: 9, seed: 9, at: 5 } }, memory]]) {
+  for (const [who, mine, theirs] of [['host', memory, undefined], ['guest', undefined, memory], ['the latest of two', { chase: { level: 9, seed: 9, at: 5 } }, memory]]) {
     a.emit('room:leave'); b.emit('room:leave'); await wait(80);
-    ({ code } = await emit(a, 'room:create', { game: 'flood', name: 'Asha', saves: mine })); await emit(b, 'room:join', { code, name: 'Bunty', saves: theirs }); await wait(80); same(`new room, remembered by ${who}`, L2);
+    ({ code } = await emit(a, 'room:create', { game: 'chase', name: 'Asha', saves: mine })); await emit(b, 'room:join', { code, name: 'Bunty', saves: theirs }); await wait(80); same(`new room, remembered by ${who}`, L2);
   }
   await lose(); a.emit('game:rematch', { first: true }); await wait(80); assert.strictEqual(a.latest.view.level, 1, 'or start over, if you ask for it'); assert.strictEqual(b.latest.saved.level, 1);
   console.log('✓ kept levels (out of hearts, leaving, new room, starting over)');
-
-  // ---- Two Worlds: ghosts reach the partner, a code entered by one opens the other's door
-  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
-  ({ code } = await emit(a, 'room:create', { game: 'worlds', name: 'Asha' }));
-  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
-  const we = require('../public/worlds-engine'); const place = a.latest.view; const map = we.build(place.seed, place.level);
-  liveGot = null;
-  a.emit('game:live', { p: [2, 1, 1], seed: place.seed }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [2, 1, 1], 'ghost relayed');
-  const [w0, w1] = map.worlds; const press = w0.buttons[0] ? [0, w0.buttons[0].id] : w1.buttons[0] ? [1, w1.buttons[0].id] : null;
-  if (press) { await act(a.latest.you === press[0] ? a : b, { type: 'button', id: press[1], seed: place.seed }); assert(a.latest.view.latched.includes(press[1]) && b.latest.view.latched.includes(press[1])); }
-  console.log('✓ two worlds (ghosts, buttons reach the other world)');
 
   // ---- Museum Heist: positions reach the partner, lifting takes two
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);
@@ -333,30 +274,6 @@ async function act(s, action) {
   await act(a, { type: 'at', on: true, carrying: false, ...job }); assert(!b.latest.view.carrying);
   await act(b, { type: 'at', on: true, carrying: false, ...job }); assert(a.latest.view.carrying && b.latest.view.carrying);
   console.log('✓ museum heist (live positions, lifting together)');
-
-  // ---- Portal Pals: positions and portals reach the partner, both at the exit = next room
-  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
-  ({ code } = await emit(a, 'room:create', { game: 'portal', name: 'Asha' }));
-  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
-  const pr = a.latest.view.seed; liveGot = null;
-  a.emit('game:live', { p: [3, 1, 1], seed: pr }); await wait(80);
-  assert.deepStrictEqual(liveGot && liveGot.p.slice(0, 3), [3, 1, 1], 'position relayed');
-  await act(a, { type: 'portal', k: 0, seed: pr }); await act(b, { type: 'portal', k: 1, seed: pr });
-  assert(a.latest.view.portals.every((k) => k !== null)); assert.deepStrictEqual(a.latest.view.portals, b.latest.view.portals, 'both see both ends');
-  await act(a, { type: 'door', on: true, seed: pr }); await act(b, { type: 'door', on: true, seed: pr });
-  assert.strictEqual(b.latest.view.level, 2); assert.deepStrictEqual(b.latest.view.portals, [null, null]);
-  console.log('✓ portal pals (shared portals, next room)');
-
-  // ---- Tiny Kitchen: food reaches the partner over the counter
-  a.emit('room:leave'); b.emit('room:leave'); await wait(80);
-  ({ code } = await emit(a, 'room:create', { game: 'kitchen', name: 'Asha' }));
-  await emit(b, 'room:join', { code, name: 'Bunty' }); await wait(80);
-  await act(a, { type: 'ready', level: 1 }); await act(b, { type: 'ready', level: 1 });
-  assert(a.latest.view.phase === 'cook' && b.latest.view.orders.length === 1);
-  const [mine] = a.latest.view.pantry[0];
-  await act(a, { type: 'pantry', f: mine, level: 1 }); await act(a, { type: 'counter', i: 0, level: 1 }); await act(b, { type: 'counter', i: 0, level: 1 });
-  assert(a.latest.view.hands[1].f === mine && a.latest.view.hands[0] === null && !a.latest.view.counter[0]);
-  console.log('✓ tiny kitchen (both ready, passing over the counter)');
 
   // ---- Detective Duo: each phone only gets its own clues; the notebook is shared
   a.emit('room:leave'); b.emit('room:leave'); await wait(80);

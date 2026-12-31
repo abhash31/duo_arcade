@@ -124,17 +124,16 @@
   // ---------- Lobby ----------
   const ICONS = {
     connect4: '🔴', tictactoe: '❌', colorclash: '🃏', bollywood: '🎬', battleship: '🚢',
-    checkers: '⛀',
-    wordladder: '🪜', ludo: '🎯', emoji: '😜', pig: '🎲', quickdraw: '⚡', detective: '🔎', npat: '📝', tower: '🌟', prison: '🚔', tied: '🪢', chase: '🚨', maze: '👹', squad: '🪖', lights: '🏮', flood: '🌊', worlds: '🌗', heist: '🖼️', portal: '🌀', kitchen: '🍳', drawtogether: '🖌️', wordduel: '🔤', scramble: '🔀', doodle: '🎨', rps: '✊', snakes: '🐍', reversi: '⚫', dots: '🔲', memory: '🧠', gomoku: '⚪',
+    wordladder: '🪜', ludo: '🎯', emoji: '😜', quickdraw: '⚡', detective: '🔎', npat: '📝', tower: '🌟', prison: '🚔', chase: '🚨', lights: '🏮', heist: '🖼️', drawtogether: '🖌️', wordduel: '🔤', scramble: '🔀', doodle: '🎨', rps: '✊', snakes: '🐍', dots: '🔲', memory: '🧠', 
   };
 
   // How the lobby is sorted. Which side a game is on comes from the game itself (coop: true); this only sets the headings and order.
   const GROUPS = {
-    coop: [['Adventures', ['squad', 'maze', 'chase', 'tower', 'prison', 'tied', 'lights', 'flood', 'worlds', 'heist', 'portal']], ['Talk & think', ['detective']], ['Cook & create', ['kitchen', 'drawtogether']]],
+    coop: [['Adventures', ['chase', 'tower', 'prison', 'lights', 'heist']], ['Talk & create', ['detective', 'drawtogether']]],
     versus: [
-      ['Board games', ['connect4', 'tictactoe', 'ludo', 'snakes', 'checkers', 'battleship', 'reversi', 'dots', 'gomoku']],
+      ['Board games', ['connect4', 'tictactoe', 'ludo', 'snakes', 'battleship', 'dots']],
       ['Words & guessing', ['wordduel', 'scramble', 'wordladder', 'npat', 'bollywood', 'doodle', 'emoji']],
-      ['Quick fun', ['colorclash', 'memory', 'rps', 'pig', 'quickdraw']],
+      ['Quick fun', ['colorclash', 'memory', 'rps', 'quickdraw']],
     ],
   };
   const MODES = { coop: ['🤝 Co-op', 'Play as a team'], versus: ['⚔️ Versus', 'Head to head'] };
@@ -375,7 +374,7 @@
     }).join(`<span class="vs">${coop ? '🤝' : 'vs'}</span>`);
 
     const game = $('game');
-    document.body.classList.toggle('tw-mode', ['tower', 'prison', 'tied', 'chase', 'maze', 'squad', 'lights', 'flood', 'worlds', 'heist', 'portal', 'kitchen'].includes(st.game) && !!st.view); // full-screen layout on phones
+    document.body.classList.toggle('tw-mode', ['tower', 'prison', 'chase', 'lights', 'heist'].includes(st.game) && !!st.view); // full-screen layout on phones
     if (!st.view) {
       game.innerHTML = `<div class="waiting">
         <div class="pulse">💌</div>
